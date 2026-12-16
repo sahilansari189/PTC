@@ -30,10 +30,12 @@ export default async function Page({
   params: Promise<{ slug?: string[] }>;
 }) {
   const path = (await params).slug?.join("/") || "";
-  const { items, failed } = await catalog();
-  if (failed && path.includes("/")) return null;
-  const item = items.filter(hasDetail).find((x) => x.path === "/" + path);
-  if (item) return <Board kind={item.kind} item={item} />;
+  if (path.includes("/")) {
+    const { items, failed } = await catalog();
+    if (failed) return null;
+    const item = items.filter(hasDetail).find((x) => x.path === "/" + path);
+    if (item) return <Board kind={item.kind} item={item} />;
+  }
   if (!pages.includes(path)) notFound();
   if (titles[path]) return <Board kind={path} />;
   if (forms.includes(path)) return <Form type={path} />;
@@ -44,56 +46,58 @@ export default async function Page({
         <section className="wrap">
           <h2>Organizing team</h2>
           <ul className="organisers">
-            {directory(items, "organisers").map(({ name, path, links }) => (
-              <li key={path}>
-                {mediaPath.test(links.Image) ? (
-                  <Image
-                    unoptimized
-                    src={links.Image}
-                    alt=""
-                    width={120}
-                    height={120}
-                  />
-                ) : (
-                  <span className="initials" aria-hidden="true">
-                    {name
-                      .split(/\s+/)
-                      .slice(0, 2)
-                      .map((n) => n[0])
-                      .join("")}
-                  </span>
-                )}
-                <div>
-                  <strong>{name}</strong>
-                  <div className="teamProfiles">
-                    {Object.entries(links)
-                      .filter(
-                        ([label, url]) => label !== "Image" && socialUrl(url),
-                      )
-                      .map(([label, url]) => {
-                        const profile = new URL(url);
-                        const handle =
-                          label === "X" &&
-                          /^(www\.)?(x|twitter)\.com$/.test(profile.hostname)
-                            ? profile.pathname.split("/")[1]
-                            : "";
-                        return (
-                          <a
-                            key={label}
-                            href={url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                          >
-                            {label}
-                            {handle && " · @" + handle}{" "}
-                            <ArrowUpRight size={16} aria-hidden="true" />
-                          </a>
-                        );
-                      })}
+            {directory((await catalog()).items, "organisers").map(
+              ({ name, path, links }) => (
+                <li key={path}>
+                  {mediaPath.test(links.Image) ? (
+                    <Image
+                      unoptimized
+                      src={links.Image}
+                      alt=""
+                      width={120}
+                      height={120}
+                    />
+                  ) : (
+                    <span className="initials" aria-hidden="true">
+                      {name
+                        .split(/\s+/)
+                        .slice(0, 2)
+                        .map((n) => n[0])
+                        .join("")}
+                    </span>
+                  )}
+                  <div>
+                    <strong>{name}</strong>
+                    <div className="teamProfiles">
+                      {Object.entries(links)
+                        .filter(
+                          ([label, url]) => label !== "Image" && socialUrl(url),
+                        )
+                        .map(([label, url]) => {
+                          const profile = new URL(url);
+                          const handle =
+                            label === "X" &&
+                            /^(www\.)?(x|twitter)\.com$/.test(profile.hostname)
+                              ? profile.pathname.split("/")[1]
+                              : "";
+                          return (
+                            <a
+                              key={label}
+                              href={url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                            >
+                              {label}
+                              {handle && " · @" + handle}{" "}
+                              <ArrowUpRight size={16} aria-hidden="true" />
+                            </a>
+                          );
+                        })}
+                    </div>
                   </div>
-                </div>
-              </li>
-            ))}
+                </li>
+              ),
+            )}
           </ul>
           <Link href="/volunteer">Help organize the next meetup ↗</Link>
         </section>

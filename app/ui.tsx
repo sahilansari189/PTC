@@ -1,5 +1,6 @@
 "use client";
 import { galleryItems } from "./gallery";
+import Image from "next/image";
 import Member from "./member";
 import { eventPhotos, mediaPath } from "./media";
 import { emptyMessages } from "./data";
@@ -320,22 +321,31 @@ export function Board({ kind, item }: { kind: string; item?: Item }) {
       tell(url);
     }
   }
-  function poster(x: Item) {
+  function poster(x: Item, expanded = false) {
     if (mediaPath.test(x.links.Image) || x.links.Image?.startsWith("https://"))
       return (
         <div
-          role="img"
-          aria-label={x.name}
           className={x.kind === "builders" ? "avatar" : "poster"}
           style={{
-            background:
-              (x.kind === "builders"
-                ? "center / cover no-repeat url("
-                : "center / contain no-repeat url(") +
-              JSON.stringify(x.links.Image) +
-              ")",
+            position: "relative",
+            background: "none",
+            overflow: "hidden",
           }}
-        />
+        >
+          <Image
+            unoptimized
+            fill
+            loading="lazy"
+            src={x.links.Image}
+            alt={x.name}
+            style={{
+              objectFit:
+                x.kind === "builders" || (gallery && !expanded)
+                  ? "cover"
+                  : "contain",
+            }}
+          />
+        </div>
       );
     if (events) return null;
     return (
@@ -472,8 +482,17 @@ export function Board({ kind, item }: { kind: string; item?: Item }) {
                             href={url}
                             key={url}
                             aria-label={x.name + " photo " + (i + 1)}
-                            style={{ backgroundImage: "url(" + url + ")" }}
-                          />
+                            style={{ position: "relative", overflow: "hidden" }}
+                          >
+                            <Image
+                              unoptimized
+                              fill
+                              loading="lazy"
+                              src={url}
+                              alt=""
+                              style={{ objectFit: "cover" }}
+                            />
+                          </a>
                         ))}
                       </div>
                     )}
@@ -603,7 +622,7 @@ export function Board({ kind, item }: { kind: string; item?: Item }) {
         </button>
         {gallery && list[idx] ? (
           <>
-            {poster(list[idx])}
+            {poster(list[idx], true)}
             <button
               onClick={() => index((idx + list.length - 1) % list.length)}
             >

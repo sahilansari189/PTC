@@ -41,7 +41,10 @@ export async function GET(r: Request) {
   return new Response(image.data, {
     headers: {
       "Content-Type": "image/webp",
-      "Cache-Control": "private, no-store",
+      "Cache-Control":
+        data.length && /^(events|gallery)\//.test(key)
+          ? "private, max-age=120"
+          : "private, no-store",
       "X-Content-Type-Options": "nosniff",
     },
   });

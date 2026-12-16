@@ -24,7 +24,7 @@
 .heroLinks .btn { padding:15px 21px; border-radius:13px; }
 .heroLinks .btn + .btn { background: transparent; }
 .sangam { grid-area:1/2; min-width:0; }
-.sangam > svg { width:100%; height:auto; display:block; }
+.sangam > img { width:100%; height:auto; display:block; }
 .sangam figcaption {
   display:flex;
   justify-content:space-between;
@@ -33,8 +33,6 @@
   font:500 clamp(9px,.77vw,14px)/1.5 var(--mono);
   margin: 14px 2px 0;
 }
-.sangam .current { animation: drift 8s linear infinite; }
-@keyframes drift { to {stroke-dashoffset:110} }
 .opening .location,.opening .scroll { bottom: 24px; font-size: 10px; line-height:1.55; }
 .opening .scroll { gap:12px; }
 .opening .scroll svg { border:1px solid var(--edge); border-radius:50%; padding:7px; width:34px; height:34px; }

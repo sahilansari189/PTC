@@ -21,7 +21,6 @@ export const pages = [
   ...nav.slice(1).map((x) => x.toLowerCase()),
   ...forms,
   "blog",
-  "gallery",
   "privacy",
   "code-of-conduct",
 ];
