@@ -1,4 +1,5 @@
 "use client";
+import { galleryItems } from "./gallery";
 import Member from "./member";
 import { eventPhotos, mediaPath } from "./media";
 import { emptyMessages } from "./data";
@@ -224,7 +225,9 @@ function read(key: string): string[] {
 }
 export function Board({ kind, item }: { kind: string; item?: Item }) {
   const items = useContext(Catalog);
-  const homeEvents = usePathname() === "/" && kind === "events";
+  const home = usePathname() === "/";
+  const homeEvents = home && kind === "events";
+  const homeGallery = home && kind === "gallery";
   const [now] = useState(() => Date.now());
   const feed = kind === "explore",
     gallery = kind === "gallery",
@@ -252,11 +255,13 @@ export function Board({ kind, item }: { kind: string; item?: Item }) {
   }
   const pool = item
     ? [item]
-    : items.filter((x) =>
-        feed
-          ? ["blog", "projects", "opportunities"].includes(x.kind)
-          : x.kind === kind,
-      );
+    : gallery
+      ? galleryItems(items).slice(0, homeGallery ? 4 : undefined)
+      : items.filter((x) =>
+          feed
+            ? ["blog", "projects", "opportunities"].includes(x.kind)
+            : x.kind === kind,
+        );
   const tabs = feed
     ? [
         "Latest",
@@ -356,7 +361,7 @@ export function Board({ kind, item }: { kind: string; item?: Item }) {
       <h2>{item?.name || titles[kind]}</h2>
       {events && <p>Meet the people behind the usernames.</p>}
       <div className={feed ? "feed" : ""}>
-        {!item && (
+        {!item && !homeGallery && (
           <details open>
             <summary>Filters</summary>
             <input
@@ -419,22 +424,38 @@ export function Board({ kind, item }: { kind: string; item?: Item }) {
                 ) : (
                   poster(x)
                 )}
-                <small>
-                  {x.featured && member
-                    ? "Builder of the month · "
-                    : x.featured && events
-                      ? "Featured · "
-                      : ""}
-                  {past && "Past event · "}
-                  {x.tag}
-                </small>
-                <h3>
-                  {hasDetail(x) ? <Link href={id}>{x.name} ↗</Link> : x.name}
-                </h3>
-                {(project || post) && (
-                  <div>{[x.author, x.date].filter(Boolean).join(" · ")}</div>
+                {homeGallery ? null : gallery ? (
+                  x.tag === "Events" ? (
+                    <Link href={x.path.split("#")[0]}>{x.name} ↗</Link>
+                  ) : (
+                    x.body && <p>{x.body}</p>
+                  )
+                ) : (
+                  <>
+                    <small>
+                      {x.featured && member
+                        ? "Builder of the month · "
+                        : x.featured && events
+                          ? "Featured · "
+                          : ""}
+                      {past && "Past event · "}
+                      {x.tag}
+                    </small>
+                    <h3>
+                      {hasDetail(x) ? (
+                        <Link href={id}>{x.name} ↗</Link>
+                      ) : (
+                        x.name
+                      )}
+                    </h3>
+                    {(project || post) && (
+                      <div>
+                        {[x.author, x.date].filter(Boolean).join(" · ")}
+                      </div>
+                    )}
+                    <p>{post && !item ? x.body.split(".")[0] + "." : x.body}</p>
+                  </>
                 )}
-                <p>{post && !item ? x.body.split(".")[0] + "." : x.body}</p>
                 {member && x.open && <small>Open to collaboration</small>}
                 {project && x.open && <small>Looking for contributors</small>}
                 {events && (
@@ -551,6 +572,11 @@ export function Board({ kind, item }: { kind: string; item?: Item }) {
           })}
         </div>
       </div>
+      {homeGallery && list.length > 0 && (
+        <Link className="btn mt-6" href="/gallery">
+          See more <ArrowUpRight aria-hidden="true" size={18} />
+        </Link>
+      )}
       {homeEvents && list.length > 3 && (
         <Link className="btn mt-6" href="/events">
           View all events ↗

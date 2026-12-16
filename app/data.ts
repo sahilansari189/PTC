@@ -2,6 +2,7 @@ export const nav = [
   "Home",
   "Events",
   "Explore",
+  "Gallery",
   "Builders",
   "Projects",
   "Opportunities",
