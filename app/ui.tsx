@@ -143,7 +143,7 @@ export function Shell({
           ))}
       </dialog>
       <Catalog.Provider value={items}>
-        <main key={path}>
+        <main key={path} className={path === "/" ? "homePage" : undefined}>
           {failed && (
             <p className="wrap" role="alert">
               Community listings are temporarily unavailable.
@@ -152,7 +152,7 @@ export function Shell({
           {children}
         </main>
       </Catalog.Provider>
-      <footer className="wrap">
+      <footer className={path === "/" ? "wrap homeFooter" : "wrap"}>
         <h2>
           SEE YOU AT
           <br />
@@ -294,7 +294,7 @@ export function Board({ kind, item }: { kind: string; item?: Item }) {
     );
   }
   return (
-    <section className="wrap">
+    <section className="wrap listing" data-board={kind}>
       <small>
         {"//"} {kind}
       </small>
@@ -305,6 +305,7 @@ export function Board({ kind, item }: { kind: string; item?: Item }) {
           <details open>
             <summary>Filters</summary>
             <input
+              aria-label={"Search " + kind}
               placeholder={"Search " + kind}
               value={q}
               onChange={(e) => set(e.target.value)}

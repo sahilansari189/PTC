@@ -9,7 +9,7 @@ import { hasDetail, pages, titles, forms } from "../data";
 function Mission() {
   return (
     <>
-      <section className="wrap">
+      <section className="wrap missionBlock">
         <small>{"//"} 01 — OUR MISSION</small>
         <h2>Why should great tech opportunities be limited to metro cities?</h2>
         <p>
@@ -115,7 +115,7 @@ export default async function Page({
       </div>
       <Mission />
       <Board kind="events" />
-      <section className="wrap">
+      <section className="wrap activities">
         <small>{"//"} WHAT WE DO</small>
         <h2>The Sangam of Technology, Talent & Ideas.</h2>
         <div className="cards">
@@ -131,7 +131,7 @@ export default async function Page({
           ].map((s, i) => (
             <article key={s} className={i === 0 || i === 4 ? "double" : ""}>
               <small>
-                0{i + 1} / {"✳◈⌘✺⚛⚡☀⚙"[i]}
+                0{i + 1} / <span>{"✳◈⌘✺⚛⚡☀⚙"[i]}</span>
               </small>
               <h3>{s.split("|")[0]}</h3>
               {s.split("|")[1]}
@@ -144,7 +144,7 @@ export default async function Page({
           <Board key={k} kind={k} />
         ),
       )}
-      <section className="wrap">
+      <section className="wrap partners">
         <h2>Let’s build the ecosystem together.</h2>
         <p>
           For companies, developer communities, universities, startups,

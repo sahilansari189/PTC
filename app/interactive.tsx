@@ -22,7 +22,8 @@ export function People() {
   const [i, change] = useState(0),
     reduce = useReducedMotion();
   return (
-    <section className="wrap">
+    <section className="wrap peopleBlock">
+      <div className="shifts">
       {[
         "Watching → Building",
         "Scrolling → Shipping",
@@ -35,9 +36,10 @@ export function People() {
           initial={reduce ? false : { opacity: 0.4, x: -15 }}
           whileInView={{ opacity: 1, x: 0 }}
         >
-          {x}
+          <span>{x.split(" → ")[0]}</span> <b>→</b> {x.split(" → ")[1]}
         </motion.h3>
       ))}
+      </div>
       {Object.keys(stats).length > 0 && (
         <p>
           Community in numbers ·{" "}

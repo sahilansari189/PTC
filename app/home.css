@@ -1,0 +1,244 @@
+/* Homepage editorial layout */
+.homePage {
+  --space: clamp(56px,6.5vw,110px);
+  --dusk: linear-gradient(155deg,#9880cf,#ed9f86 58%,#ffda88);
+}
+.homePage .ticker {
+  scroll-margin-top:100px;
+  background:var(--surface);
+  font-size:clamp(22px,2.4vw,40px);
+  padding-block:14px;
+  mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent);
+}
+.homePage .ticker b {margin-inline:.45em; font-size:.74em; vertical-align:.09em}
+.homePage .wrap:where(section),.homeFooter {
+  padding-block:var(--space,80px);
+  border-bottom:1px solid var(--edge);
+}
+.homePage section > small {
+  display:block;
+  font-size:12px;
+  letter-spacing:.11em;
+  margin-bottom:18px;
+}
+.homePage section h2 {
+  margin:0;
+  font-size:clamp(36px,4.25vw,78px);
+  line-height:1.03;
+  letter-spacing:-.055em;
+  text-wrap:balance;
+}
+.homePage section p {letter-spacing:-.015em;}
+.homePage section .btn {border-radius:13px; font-size:14px; padding:14px 19px}
+.homePage .missionBlock {
+  display:grid;
+  grid-template-columns:1.65fr 1fr;
+  gap:0 7%;
+  align-items:end;
+  border:none;
+  padding-bottom:0;
+}
+.homePage .missionBlock small {grid-column:1/-1}
+.homePage .missionBlock p {margin:0; max-width:39ch}
+.homePage .missionBlock p::before {
+  content:"";
+  display:block;
+  width:72px;
+  height:23px;
+  margin-bottom:18px;
+  background:repeating-radial-gradient(ellipse at 50% 100%,transparent 0 5px,var(--accent) 6px 7px,transparent 8px 10px);
+}
+.homePage .peopleBlock {
+  grid-template-rows: 1fr 1fr;
+  display:grid;
+  grid-template-columns: 1fr 1.15fr;
+  column-gap:7%;
+  align-items:center;
+}
+.homePage .shifts {
+  grid-row:1/3;
+  padding:12px clamp(18px,2.5vw,44px);
+  border-radius:24px;
+  border:1px solid var(--edge);
+  background:var(--surface);
+}
+.homePage .shifts h3 {
+  display:grid;
+  grid-template-columns: 40% 12% 48%;
+  align-items:center;
+  font-size:clamp(17px,1.75vw,32px);
+  padding: .76em 0;
+  margin:0;
+  font-weight:610;
+}
+.homePage .shifts h3 + h3 {border-top:1px solid var(--edge)}
+.homePage .shifts span {color:var(--muted);font-weight:450}
+.homePage .peopleBlock h2 {align-self:end;font-size:clamp(32px,3.65vw,65px)}
+.homePage .peopleBlock .accent {letter-spacing:inherit;text-align:left;line-height:1.25;max-width:100%}
+.homePage .peopleBlock p {align-self:start;margin:14px 0 0;max-width:42ch}
+.homePage .activities h2 {margin-bottom:36px}
+.homePage .activities .cards {grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.homePage .activities article {
+  grid-column:auto;
+  border-radius:20px;
+  padding:clamp(18px,1.7vw,30px);
+  font-size:15px;
+  line-height:1.5;
+  color:var(--muted);
+}
+.activities h3 {color:var(--fg);font-size:clamp(21px,1.8vw,32px);margin:34px 0 9px}
+.activities article small {display:flex;justify-content:space-between;align-items:center;color:inherit}
+.activities article small span {font:32px/1 "Geist Variable",sans-serif;color:var(--accent)}
+.homePage .activities article:is(:first-child,:nth-child(7)) {
+  --fg:#141119;
+  --accent:#141119;
+  color:#241b26;
+  background:var(--dusk);
+  border-color:transparent;
+}
+.homePage .activities article:nth-child(7) { background:var(--lime) }
+.homePage .listing {
+  display:grid;
+  grid-template-columns:minmax(0, .88fr) minmax(0,1.4fr);
+  column-gap:6%;
+  grid-template-rows:auto auto auto 1fr;
+  padding-block:clamp(46px,5vw,90px);
+}
+.homePage .listing > :is(small,h2,p,a) {grid-column:1}
+.homePage .listing > h2 {font-size:clamp(32px,3.3vw,58px)}
+.homePage .listing > p {font-size:17px;margin:16px 0 0}
+.homePage .listing > a {place-self:start}
+.homePage .listing > div {
+  display:block;
+  grid-column:2;
+  grid-row:1/5;
+  min-width:0;
+}
+.homePage .listing details {margin:0 0 14px;}
+.homePage .listing summary {
+  color:var(--muted);font:12px var(--mono);text-transform:uppercase;letter-spacing:.07em;
+}
+.homePage .listing input {
+  border-radius:12px;
+  font-size:15px;
+  padding:13px 16px;
+  margin:10px 0;
+}
+.homePage .listing details button {
+  display:inline-flex;
+  padding:7px 12px;
+  margin:3px 5px 3px 0;
+  border-radius:20px;
+  font-size:13px;
+  font-weight:540;
+}
+.homePage .listing .cards {grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr));gap:14px}
+.homePage .listing .cards > p {
+  grid-column:1/-1;
+  display:flex;
+  gap:16px;
+  align-items:center;
+  max-width:none;
+  margin:0;
+  padding:23px 20px;
+  font-size:15px;
+  border-block:1px solid var(--edge);
+}
+.homePage .listing .cards > p::before {
+  content:"";width:32px;height:18px;flex:none;
+  background:repeating-linear-gradient(-60deg,transparent 0 5px,var(--muted) 5px 7px);
+  opacity:.6;
+}
+.homePage .listing article {border-radius:20px;min-width:0;overflow:hidden}
+.homePage .listing article p {margin:12px 0 18px}
+.homePage .listing .poster {border-radius:13px;overflow:hidden;font-size:12px}
+.homePage .listing .avatar {border:3px solid var(--surface);outline:2px solid var(--accent);width:94px;height:94px;margin:5px 0 22px}
+.homePage .listing .profileLink {background:var(--bg);font-size:13px}
+.homePage .listing article > small {display:block;margin-top:12px}
+.homePage .partners {
+  position:relative; isolation:isolate;
+  padding:clamp(24px,4vw,78px);
+  margin-block:var(--space);
+  border-radius:28px;
+  border:1px solid var(--edge);
+  background:var(--surface);
+  overflow:hidden;
+}
+.partners::before,.partners::after {
+  content:"";position:absolute;z-index:-1;
+  right:4%;bottom:0;width:31%;height:90%;
+  border-radius:50% 50% 0 0 / 55% 55% 0 0;
+  background:var(--dusk);
+}
+.partners::after {
+  height:46%;border-radius:0;
+  background:repeating-radial-gradient(ellipse at 50% 120%,var(--surface) 0 7px,transparent 8px 13px);
+}
+.homePage .partners h2,.homePage .partners p {max-width:62%}
+.homePage .partners .btn {margin:4px 8px 4px 0;background:var(--bg);padding:12px 15px}
+.homePage .join {
+  background:var(--surface);
+  color:var(--fg);
+  border-block:1px solid var(--edge);
+  padding:var(--space) 0;
+}
+.homePage .join .wrap {
+  display:grid;
+  grid-template-columns:minmax(0,.85fr) minmax(0,1.35fr);
+  gap:0 6%;
+  grid-template-rows:auto 1fr;
+}
+.homePage .join h2 {color:var(--accent);font-size:clamp(40px,4.7vw,84px)}
+.homePage .join p {color:var(--muted);max-width:36ch}
+.homePage .join form {grid-column:2;grid-row:1/3;gap:16px 20px; font-size:14px}
+.homePage .joinPhoto {min-width:0}
+.homePage .join label {font-weight:520;min-width:0}
+.homePage .join input:not([type=checkbox]) {background:var(--bg);margin:7px 0 0;min-width:0;color:var(--fg)}
+.homePage .join input:focus-visible {outline:2px solid var(--accent);outline-offset:2px}
+.homePage .join input[type=checkbox] {accent-color:var(--accent);width:16px;height:16px;vertical-align:middle}
+.homePage .joinPhoto {border-color:var(--muted)}
+.homePage .joinPhoto button {color:var(--accent)}
+.homePage .joinPhoto > div,.homePage .join .col-span-full > div {font-size:13px;color:var(--muted);margin-top:8px}
+.homePage .join b {color:var(--accent)}
+.homePage .join .btn {background:var(--lime);color:#101107}
+.homeFooter {display:grid;grid-template-columns:1fr 1fr;gap:40px 6%;align-items:center;border:0}
+.homeFooter h2 {font-size:clamp(38px,4.15vw,76px);margin:0}
+.homeFooter h2::first-line {color:var(--accent)}
+.homeFooter > div {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;color:var(--muted);font-size:14px}
+.homeFooter p,.homeFooter small {font-size:12px;margin:0}
+.homeFooter small {justify-self:end}
+@media(max-width:1080px){
+  .homePage .activities .cards {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .homePage .partners::before,.homePage .partners::after {width:25%;height:60%;bottom:auto;top:0;border-radius:0 0 50% 50%}
+  .homePage .partners::after {height:30%;border-radius:0}
+  .homePage .partners p {max-width:68%}
+}
+@media(max-width:800px){
+  .homePage .missionBlock,.homePage .peopleBlock,.homePage .listing,.homePage .join .wrap,.homeFooter {display:block}
+  .homePage .missionBlock p::before {display:none}
+  .homePage .missionBlock p,.homePage .peopleBlock h2 {margin-top:24px}
+  .homePage .shifts h3 {font-size:clamp(17px,4.7vw,25px)}
+  .homePage .listing > div {margin-top:24px}
+  .homePage .listing > h2 {max-width:19ch}
+  .homePage .partners .btn {font-size:13px;padding:11px 13px}
+  .homePage .partners::before,.homePage .partners::after {height:115px;width:25%}
+  .homePage .partners::after {height:62px}
+  .homePage .partners p {max-width:none;font-size:16px}
+  .homePage .partners h2 {max-width:76%;font-size:clamp(27px,6vw,40px)}
+  .homeFooter {padding:50px 0}
+  .homeFooter > div {margin:32px 0;gap:14px 10px;font-size:13px}
+  .homeFooter p {margin-bottom:12px}
+  .homeFooter small {font-size:10px}
+}
+@media(max-width:620px){
+  .homePage .activities .cards {gap:10px}
+  .homePage .activities article {font-size:13px;padding:14px;border-radius:15px}
+  .activities h3 {font-size:18px;margin:19px 0 8px}
+  .activities article small span {font-size:24px}
+  .homePage .join form {grid-template-columns:minmax(0,1fr)}
+  .homeFooter > div {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:380px){
+  .homePage .activities .cards {grid-template-columns:1fr}
+  .homePage .shifts h3 {font-size:15px}
+}
