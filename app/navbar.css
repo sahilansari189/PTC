@@ -1,0 +1,143 @@
+.siteBar {
+  top: 0;
+  background: linear-gradient(var(--bg), transparent);
+  padding: 14px 0 10px;
+  border: 0;
+  pointer-events: none;
+}
+.siteBar .barFrame {
+  position: relative;
+  z-index: 2;
+  pointer-events: auto;
+  width: min(95%, 1580px);
+  height: 72px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 14px 0 18px;
+  border: 1px solid color-mix(in srgb,var(--fg) 14%,transparent);
+  background: color-mix(in srgb,var(--surface) 90%,transparent);
+  backdrop-filter: blur(22px);
+  box-shadow: inset 0 1px #ffffff08, 0 8px 28px #0002;
+  border-radius: 20px;
+}
+.siteBar .logo { gap: 10px; font-size: 18px; letter-spacing: -.045em; }
+.siteBar .logo i { width: 41px; height: 41px; border-radius: 10px; }
+.siteBar .logo em {
+  display: block;
+  font: 500 10px/1 var(--mono);
+  text-transform: uppercase;
+  letter-spacing: .34em;
+  margin-top: 5px;
+  color: var(--accent);
+}
+.siteBar nav { gap: 2px; font-size: 14px; }
+.siteBar nav a {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px clamp(9px, .91vw, 17px);
+  border-radius: 11px;
+  box-shadow: none;
+}
+.siteBar nav a:hover, .barActions > button:hover {
+  background: color-mix(in srgb,var(--fg) 6%,transparent);
+  color: var(--fg);
+}
+.siteBar nav a[aria-current] {
+  color: var(--accent);
+  background: color-mix(in srgb,var(--accent) 9%,transparent);
+}
+.siteBar nav a[aria-current]::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 9px color-mix(in srgb,currentColor 50%,transparent);
+}
+.siteBar nav a svg,.menuTheme,.menuShade { display: none; }
+.barActions { display:flex; align-items:center; gap: 2px; }
+.barActions > button {
+  justify-content:center;
+  border-radius: 10px;
+  color: var(--muted);
+  width: 36px;
+  height: 40px;
+}
+.barActions > button svg { width:18px; height:18px; stroke-width:1.8; }
+.barActions > .memberTrigger { width:auto; padding: 0 13px; color:var(--fg); }
+.barJoin {
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+  background: var(--lime);
+  color: #101107;
+  font-weight: 700;
+  font-size: 14px;
+  letter-spacing: -.025em;
+  white-space: nowrap;
+  padding: 0 12px 0 16px;
+  height: 42px;
+  border-radius: 12px;
+  margin-left: 5px;
+}
+.barJoin svg { width: 19px; height: 19px; stroke-width: 2.4; transition: transform .2s; }
+.barJoin:hover { color: black; background: #d9ff54; }
+.barJoin:hover svg { transform: translate(2px,-2px); }
+.siteBar :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (min-width:1121px) and (max-width:1430px) {
+  .siteBar nav { font-size: 13px; }
+  .siteBar nav a { padding-inline: 9px; }
+}
+@media (max-width:1120px) {
+  .siteBar nav.show {
+    top: calc(100% + 8px);
+    padding: 12px;
+    gap: 3px;
+    max-height: calc(100dvh - 110px);
+    overflow-y: auto;
+    border-radius: 18px;
+    background: var(--surface);
+    border: 1px solid var(--edge);
+    box-shadow: 0 15px 50px #0003;
+  }
+  .siteBar nav a { width:100%; padding: 12px 15px; font-size: 16px; color:var(--fg); }
+  .siteBar nav a svg { display:block; margin-left:auto; opacity:.55; width:17px; }
+  .siteBar .menuShade {
+    display:block;
+    position:fixed;
+    inset:0;
+    background:#0006;
+    pointer-events:auto;
+    cursor:default;
+  }
+}
+@media (max-width:700px) {
+  .siteBar { padding: 8px 0; }
+  .siteBar .barFrame { height: 62px; padding:0 6px 0 10px; border-radius:16px; }
+  .siteBar .logo { font-size: 15px; gap:6px; }
+  .siteBar .logo i { width: 33px; height:33px; border-radius:8px; }
+  .siteBar .logo em { font-size: 8px; margin-top:4px; }
+  .siteBar .barActions {gap: 0}
+  .barActions > button[aria-label="Toggle theme"], .barJoin .joinSuffix { display:none; }
+  .menuTheme { display:flex; width:100%; border-top:1px solid var(--edge); padding:14px; }
+  .barActions > .memberTrigger { padding:0 8px; font-size:13px; }
+  .barActions > .memberTrigger svg { display:none; }
+  .barJoin { height:35px; padding:0 9px; gap:3px; border-radius:9px; font-size:13px; margin:0 2px; }
+  .barJoin svg { width:15px; height:15px; }
+}
+@media (max-width:400px) {
+  .siteBar .logo { font-size:14px; }
+  .barJoin svg { display:none; }
+  .barActions > button { width:32px; }
+  .barActions > .memberTrigger { padding: 0 5px; }
+}
+@media (max-width:355px) {
+  .siteBar .logo {font-size:12px; gap:4px}
+  .siteBar .logo em {font-size:7px}
+  .siteBar .logo i {width:28px;height:28px}
+  .siteBar .barFrame { padding-left:6px; padding-right:3px; }
+  .barActions > .memberTrigger {font-size:12px; padding:0 3px}
+}

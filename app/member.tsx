@@ -197,7 +197,7 @@ export default function Member({
         }}
       >
         <div className="flex items-center justify-between">
-          <small>{"// PTC MEMBERS"}</small>
+          <small>{"// Prayagraj Tech Community"}</small>
           <button
             aria-label="Close login"
             onClick={() => dialog.current?.close()}

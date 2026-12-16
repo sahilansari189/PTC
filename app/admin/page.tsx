@@ -1,7 +1,7 @@
 import Dashboard from "./dashboard";
 import "./admin.css";
 export const metadata = {
-  title: "Content studio | PTC",
+  title: "Content studio | Prayagraj Tech Community",
   robots: { index: false, follow: false },
 };
 export default function Admin() {

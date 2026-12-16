@@ -57,28 +57,32 @@ export function Shell({
   if (path === "/admin") return <>{children}</>;
   return (
     <div className={light ? "light" : ""}>
-      <header>
-        <div className="wrap flex items-center justify-between">
-          <Link href="/" className="logo">
-            <i />
-            PTC
+      <header className="siteBar">
+        <div className="wrap barFrame">
+          <Link href="/" className="logo" onClick={() => open(false)}>
+            <i aria-hidden="true" />
+            <span>Prayagraj Tech <em>Community</em></span>
           </Link>
-          <nav className={menu ? "show" : ""}>
+          <nav id="mainNav" aria-label="Main" className={menu ? "show" : ""}>
             {nav.map((n) => (
               <Link
                 key={n}
                 onClick={() => open(false)}
-                aria-current={path === route(n) ? "page" : undefined}
+                aria-current={path === route(n) || path.startsWith(route(n) + "/") ? "page" : undefined}
                 href={route(n)}
               >
                 {n}
+                <ArrowUpRight aria-hidden="true" />
               </Link>
             ))}
+            <button className="menuTheme" onClick={() => toggle(!light)}>
+              {light ? <Moon /> : <Sun />} Use {light ? "dark" : "light"} theme
+            </button>
           </nav>
-          <div className="flex items-center gap-3">
+          <div className="barActions">
             <button
               aria-label="Search"
-              onClick={() => modal.current?.showModal()}
+              onClick={() => { open(false); modal.current?.showModal(); }}
             >
               <Search />
             </button>
@@ -87,15 +91,16 @@ export function Shell({
             </button>
             <Member config={config} closeMenu={() => open(false)} />
             <Link
-              className="btn primary"
+              className="barJoin"
               onClick={() => open(false)}
               href="/join"
             >
-              Join{" "}<span className="joinSuffix">Community</span> <ArrowUpRight />
+              <span>Join<span className="joinSuffix"> Community</span></span><ArrowUpRight />
             </Link>
             <button
               className="mobile"
               aria-label="Menu"
+              aria-controls="mainNav"
               aria-expanded={menu}
               onClick={() => open(!menu)}
             >
@@ -103,6 +108,7 @@ export function Shell({
             </button>
           </div>
         </div>
+        {menu && <button className="menuShade" aria-label="Close navigation" onClick={() => open(false)} />}
       </header>
       <dialog ref={modal} aria-label="Search community">
         <button aria-label="Close" onClick={() => modal.current?.close()}>
@@ -110,7 +116,7 @@ export function Shell({
         </button>
         <input
           autoFocus
-          placeholder="Search PTC…"
+          placeholder="Search Prayagraj Tech Community…"
           value={q}
           onChange={(e) => set(e.target.value)}
         />
@@ -283,7 +289,7 @@ export function Board({ kind, item }: { kind: string; item?: Item }) {
             ? x.name.split(" ").map((a) => a[0])
             : ["✳", "◈", "⌘", "✺"][x.index % 4]}
         </strong>
-        PTC / 0{x.index + 1}
+        Prayagraj Tech Community / 0{x.index + 1}
       </div>
     );
   }
@@ -383,14 +389,14 @@ export function Board({ kind, item }: { kind: string; item?: Item }) {
                     )}{" "}
                     <a
                       aria-label="Add to calendar"
-                      download="PTC.ics"
+                      download="Prayagraj Tech Community.ics"
                       href={
                         "data:text/calendar;charset=utf-8," +
                         encodeURIComponent(
                           [
                             "BEGIN:VCALENDAR",
                             "VERSION:2.0",
-                            "PRODID:-//PTC//EN",
+                            "PRODID:-//Prayagraj Tech Community//EN",
                             "BEGIN:VEVENT",
                             "UID:" + id + "@ptc",
                             "DTSTAMP:" + d + "T100000Z",

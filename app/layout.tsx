@@ -3,6 +3,8 @@ export const dynamic = "force-dynamic";
 import "@fontsource-variable/geist";
 import "@fontsource/jetbrains-mono/500.css";
 import "./style.css";
+import "./navbar.css";
+import "./hero.css";
 import { Shell } from "./ui";
 export const metadata = {
   metadataBase: new URL(process.env.SITE_URL || "http://localhost:3000"),
@@ -32,3 +34,5 @@ export default async function Layout({
     </html>
   );
 }
+
+

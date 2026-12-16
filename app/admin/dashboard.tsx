@@ -289,8 +289,8 @@ export default function Dashboard({
     <main className="studio wrap">
       <div className="bar">
         <Link href="/" className="logo">
-          <i />
-          PTC
+          <i aria-hidden="true" />
+            <span>Prayagraj Tech <br />Community</span>
         </Link>
         <small>Content studio</small>
         <Link href="/" target="_blank" rel="noopener">

@@ -1,0 +1,65 @@
+.front { overflow: hidden; }
+.opening {
+  position: relative;
+  display: grid;
+  grid-template-columns: 52% 46%;
+  justify-content: space-between;
+  align-items: center;
+  padding: clamp(40px,4.3vw,85px) 0 clamp(94px,7.7vw,145px);
+  min-height: min(920px, calc(100svh - 178px));
+}
+.introCopy { grid-area:1/1; }
+.introCopy small { display:flex; align-items:center; gap:.55em; font-size:clamp(10px,.82vw,14px); }
+.introCopy small b { font-size: 12px; margin:0 3px 0 0; }
+.introCopy h1 {
+  font-size: min(8vw,142px);
+  letter-spacing:-.064em;
+  line-height:.89;
+  font-weight: 835;
+  margin: clamp(24px,2vw,36px) 0 0 -.048em;
+}
+.introCopy h1 svg { width:.85em; height:.48em; color:var(--accent); vertical-align:.09em; }
+.introCopy p { font-size:clamp(16px,1.29vw,22px); max-width:45ch; margin:clamp(19px,1.9vw,32px) 0; letter-spacing:-.02em; }
+.heroLinks { display:flex; gap:12px; }
+.heroLinks .btn { padding:15px 21px; border-radius:13px; }
+.heroLinks .btn + .btn { background: transparent; }
+.sangam { grid-area:1/2; min-width:0; }
+.sangam > svg { width:100%; height:auto; display:block; }
+.sangam figcaption {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  color:var(--muted);
+  font:500 clamp(9px,.77vw,14px)/1.5 var(--mono);
+  margin: 14px 2px 0;
+}
+.sangam .current { animation: drift 8s linear infinite; }
+@keyframes drift { to {stroke-dashoffset:110} }
+.opening .location,.opening .scroll { bottom: 24px; font-size: 10px; line-height:1.55; }
+.opening .scroll { gap:12px; }
+.opening .scroll svg { border:1px solid var(--edge); border-radius:50%; padding:7px; width:34px; height:34px; }
+.opening .scroll:hover { color:var(--accent); }
+@media(max-width:1050px){
+  .heroLinks .btn { padding: 13px; font-size:13px; gap:6px; }
+  .sangam figcaption {display:grid;grid-template-columns:repeat(3,auto);gap:6px;font-size:11px;}
+}
+@media(max-width:800px){
+  .opening { display:flex; flex-direction:column; align-items:center; padding:34px 0 84px; gap:36px; width:min(89%, 550px); }
+  .introCopy {order:-1; width:100%}
+  .introCopy h1 {font-size:min(15.4vw,95px);margin-top:22px}
+  .introCopy p {font-size:clamp(16px,3vw,19px);margin:20px 0 23px;}
+  .sangam {width:100%}
+  .heroLinks {gap:8px}
+  .heroLinks .btn {font-size:clamp(12px,3.25vw,15px);padding:14px 10px;flex:auto;white-space:nowrap}
+  .heroLinks svg {width:16px;height:16px}
+  .opening .location {left:0;gap:6px}
+  .opening .location,.opening .scroll {font-size:9px;bottom:19px}
+  .sangam figcaption {font-size:clamp(10px,2.65vw,13px);margin-top:10px}
+}
+@media(max-width:370px){
+  .heroLinks .btn {font-size:11px;padding-inline:6px;gap:4px}
+  .introCopy small {font-size:9px;}
+  .opening .scroll {gap:4px}
+  .opening .location {font-size:8px;}
+}
+

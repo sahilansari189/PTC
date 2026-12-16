@@ -1,7 +1,7 @@
 import Dashboard from "./profile";
 import "./dashboard.css";
 export const metadata = {
-  title: "My builder profile | PTC",
+  title: "My builder profile | Prayagraj Tech Community",
   robots: { index: false, follow: false },
 };
 export default function MemberPage() {

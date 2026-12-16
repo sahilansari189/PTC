@@ -58,26 +58,26 @@ export default async function Page({
     "AI/ML ✳ WEB3 ✳ OPEN SOURCE ✳ STARTUPS ✳ DESIGN ✳ CLOUD ✳ HACKATHONS ✳ ROBOTICS ✳ CYBERSECURITY ✳ DEVELOPER TOOLS ✳ ";
   return (
     <>
-      <div className="gridbg">
-        <div className="wrap hero">
+      <div className="front">
+        <div className="wrap opening">
           <River />
-          <div className="copy">
+          <div className="introCopy">
             <small>
               <b>●</b> COMMUNITY ONLINE <em>— PRAYAGRAJ, INDIA</em>
             </small>
             <h1>
-              WHERE
+              WHERE <svg aria-hidden="true" viewBox="0 0 100 50">{[8,23,38].map(y=><path key={y} d={`M1 ${y} C32 ${y-22} 58 ${y+22} 99 ${y}`} fill="none" stroke="currentColor" strokeWidth="5"/>)}</svg>
               <br />
               PRAYAGRAJ
               <br />
               <span>BUILDS.</span>
-              <i />
+
             </h1>
             <p>
               A home for developers, designers, founders and curious minds who
               want to build something together in Prayagraj.
             </p>
-            <div className="flex gap-3">
+            <div className="heroLinks">
               <Link className="btn primary" href="/join">
                 Join the Community <ArrowUpRight />
               </Link>
