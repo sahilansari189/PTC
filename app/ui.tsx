@@ -1,4 +1,5 @@
 "use client";
+import BrandIcon from "./brand";
 import { galleryItems } from "./gallery";
 import Image from "next/image";
 import Member from "./member";
@@ -70,10 +71,13 @@ export function Shell({
   if (path === "/admin") return <>{children}</>;
   return (
     <div className={light ? "light" : ""}>
+      <a href="#content" className="skipLink">
+        Skip to content
+      </a>
       <header className="siteBar">
         <div className="wrap barFrame">
           <Link href="/" className="logo" onClick={() => open(false)}>
-            <i aria-hidden="true" />
+            <BrandIcon />
             <span>
               Prayagraj Tech <em>Community</em>
             </span>
@@ -108,7 +112,11 @@ export function Shell({
             >
               <Search />
             </button>
-            <button aria-label="Toggle theme" onClick={() => toggle(!light)}>
+            <button
+              aria-label="Toggle theme"
+              aria-pressed={light}
+              onClick={() => toggle(!light)}
+            >
               {light ? <Moon /> : <Sun />}
             </button>
             <Member config={config} closeMenu={() => open(false)} />
@@ -143,6 +151,7 @@ export function Shell({
         </button>
         <input
           autoFocus
+          aria-label="Search community"
           placeholder="Search Prayagraj Tech Community…"
           value={q}
           onChange={(e) => set(e.target.value)}
@@ -161,6 +170,7 @@ export function Shell({
           .map((x) => (
             <Link
               className="block p-2"
+              prefetch={false}
               key={x.path}
               href={x.path}
               onClick={() => modal.current?.close()}
@@ -172,6 +182,8 @@ export function Shell({
       <Catalog.Provider value={items}>
         <main
           key={path}
+          id="content"
+          tabIndex={-1}
           className={path === "/" ? "homePage" : "homePage innerPage"}
         >
           {failed && (
@@ -190,7 +202,12 @@ export function Shell({
         </h2>
         <div className="flex flex-wrap gap-5">
           {pages.slice(1).map((n) => (
-            <Link key={n} className="capitalize" href={"/" + n}>
+            <Link
+              prefetch={false}
+              key={n}
+              className="capitalize"
+              href={"/" + n}
+            >
               {n.replaceAll("-", " ")}
             </Link>
           ))}
@@ -624,12 +641,18 @@ export function Board({ kind, item }: { kind: string; item?: Item }) {
           <>
             {poster(list[idx], true)}
             <button
+              aria-label="Previous photo"
               onClick={() => index((idx + list.length - 1) % list.length)}
             >
               ←
             </button>{" "}
             {list[idx].name}{" "}
-            <button onClick={() => index((idx + 1) % list.length)}>→</button>
+            <button
+              aria-label="Next photo"
+              onClick={() => index((idx + 1) % list.length)}
+            >
+              →
+            </button>
           </>
         ) : (
           <p>No comments yet. Discussion is offline.</p>

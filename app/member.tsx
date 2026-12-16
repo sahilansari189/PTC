@@ -1,5 +1,6 @@
 "use client";
-import { memberClient } from "./member-client";
+import { usePathname } from "next/navigation";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { X, UserRound, Eye, EyeOff, ArrowUpRight } from "lucide-react";
@@ -19,7 +20,9 @@ export default function Member({
   closeMenu: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [db] = useState(() => memberClient(config));
+  const path = usePathname();
+  const [db, setDb] = useState<SupabaseClient | null>(null);
+  const [authError, setAuthError] = useState(false);
   const [googleBusy, redirecting] = useState(false);
   async function googleLogin() {
     if (!db || !config || busy || googleBusy) return;
@@ -60,36 +63,82 @@ export default function Member({
     notify("");
     reveal(false);
   }
+  const loadAuth = useRef<() => void>(() => {});
   useEffect(() => {
-    if (!db) return;
-    const { data } = db.auth.onAuthStateChange((event, session) => {
-      identify(session?.user.email || "");
-      if (event === "PASSWORD_RECOVERY") {
-        change("reset");
-        dialog.current?.showModal();
-      }
-      if (event === "SIGNED_OUT") change("login");
-    });
-    const open = () => dialog.current?.showModal();
-    window.addEventListener("ptc-login", open);
-    const fragment = new URLSearchParams(window.location.hash.slice(1));
-    if (window.location.pathname === "/dashboard" && fragment.has("error")) {
-      const cancelled = fragment.get("error") === "access_denied";
-      void db.auth.getSession().then(() => {
-        window.history.replaceState(null, "", window.location.pathname);
-        notify(
-          cancelled
-            ? "Google sign-in was cancelled."
-            : "Sign-in did not finish. Please try again.",
-        );
-        open();
-      });
-    }
-    return () => {
-      data.subscription.unsubscribe();
-      window.removeEventListener("ptc-login", open);
+    if (!config) return;
+    let active = true,
+      loading = false;
+    let unsubscribe: (() => void) | undefined;
+    const open = () => {
+      init();
+      dialog.current?.showModal();
     };
-  }, [db]);
+    async function init() {
+      if (loading || !active) return;
+      loading = true;
+      try {
+        const { memberClient } = await import("./member-client");
+        if (!active) return;
+        const db = memberClient(config);
+        if (!db) throw Error();
+        // Subscribe before the client delivers the password recovery event.
+        const { data } = db.auth.onAuthStateChange((event, session) => {
+          identify(session?.user.email || "");
+          if (event === "PASSWORD_RECOVERY") {
+            change("reset");
+            dialog.current?.showModal();
+          }
+          if (event === "SIGNED_OUT") change("login");
+        });
+
+        unsubscribe = () => data.subscription.unsubscribe();
+        setDb(db);
+        setAuthError(false);
+        const fragment = new URLSearchParams(window.location.hash.slice(1));
+        if (
+          window.location.pathname === "/dashboard" &&
+          fragment.has("error")
+        ) {
+          const cancelled = fragment.get("error") === "access_denied";
+          void db.auth.getSession().then(() => {
+            window.history.replaceState(null, "", window.location.pathname);
+            notify(
+              cancelled
+                ? "Google sign-in was cancelled."
+                : "Sign-in did not finish. Please try again.",
+            );
+            open();
+          });
+        }
+      } catch {
+        loading = false;
+        if (active) setAuthError(true);
+      }
+    }
+    function storage(e: StorageEvent) {
+      if (e.key === "ptc-member-session" && e.newValue) void init();
+    }
+    loadAuth.current = init;
+    try {
+      if (
+        path === "/dashboard" ||
+        /access_token=|error=|type=recovery/.test(location.hash) ||
+        location.search.includes("code=") ||
+        localStorage.getItem("ptc-member-session")
+      )
+        void init();
+    } catch {
+      void init();
+    }
+    window.addEventListener("ptc-login", open);
+    window.addEventListener("storage", storage);
+    return () => {
+      active = false;
+      unsubscribe?.();
+      window.removeEventListener("ptc-login", open);
+      window.removeEventListener("storage", storage);
+    };
+  }, [config, path]);
   const account = email && mode !== "reset";
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -179,6 +228,7 @@ export default function Member({
         className="memberTrigger"
         aria-haspopup="dialog"
         onClick={() => {
+          loadAuth.current();
           closeMenu();
           dialog.current?.showModal();
         }}
@@ -206,8 +256,10 @@ export default function Member({
           </button>
         </div>
         <h2 id="memberTitle">{account ? "Your account." : headings[mode]}</h2>
-        {!config ? (
+        {!config || authError ? (
           <p>Member login is currently unavailable.</p>
+        ) : !db ? (
+          <p role="status">Loading sign-in…</p>
         ) : (
           <form key={account ? "account" : mode} onSubmit={submit}>
             {account ? (

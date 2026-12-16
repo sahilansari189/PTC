@@ -1,7 +1,7 @@
 import { catalog } from "./database";
 export const dynamic = "force-dynamic";
 import "@fontsource-variable/geist";
-import "@fontsource/jetbrains-mono/500.css";
+import "@fontsource/jetbrains-mono/latin-500.css";
 import "./style.css";
 import "./navbar.css";
 import "./hero.css";

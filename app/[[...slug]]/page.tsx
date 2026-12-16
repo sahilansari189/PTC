@@ -1,3 +1,4 @@
+export { generateMetadata } from "./metadata";
 import Image from "next/image";
 import { mediaPath } from "../media";
 import { catalog } from "../database";

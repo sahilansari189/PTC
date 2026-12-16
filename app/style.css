@@ -58,7 +58,19 @@ nav,
   width: 48px;
   height: 48px;
   border-radius: 11px;
-  background: black url("./ptclogo.png") 49% 33.6% / 240% auto no-repeat;
+  background:black;
+  position:relative;
+  overflow:hidden;
+  flex:none;
+}
+.logo i img {
+  position:absolute;
+  width:240%;
+  max-width:none;
+  height:auto;
+  top:33.6%;
+  left:49%;
+  transform:translate(-49%,-33.6%);
 }
 nav {
   gap: clamp(14px, 2vw, 38px);
@@ -210,9 +222,7 @@ p {
     transform: translateY(8px);
   }
 }
-main,
-nav.show,
-article {
+nav.show {
   animation: enter 0.35s;
 }
 section,

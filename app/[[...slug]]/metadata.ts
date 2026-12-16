@@ -1,0 +1,85 @@
+import type { Metadata } from "next";
+import { catalog } from "../database";
+import { hasDetail } from "../data";
+
+const descriptions: Record<string, [string, string]> = {
+  events: [
+    "Events",
+    "Find upcoming tech meetups in Prayagraj and browse past events, hosts, venues and photos.",
+  ],
+  explore: [
+    "Explore",
+    "Discover community articles, projects and opportunities from Prayagraj.",
+  ],
+  builders: [
+    "Builders",
+    "Meet developers, designers and founders in Prayagraj and explore their interests and public profiles.",
+  ],
+  projects: [
+    "Projects",
+    "Explore projects by local builders and find teams looking for contributors.",
+  ],
+  gallery: [
+    "Gallery",
+    "Browse photos from Prayagraj Tech Community meetups and events.",
+  ],
+  opportunities: [
+    "Opportunities",
+    "Find opportunities shared with the Prayagraj tech community.",
+  ],
+  about: [
+    "About",
+    "Meet the organising team and learn how the community supports builders in Prayagraj.",
+  ],
+  blog: [
+    "Blog",
+    "Read articles and updates from the Prayagraj tech community.",
+  ],
+  join: [
+    "Join the community",
+    "Register with Prayagraj Tech Community and choose whether to share a public builder profile.",
+  ],
+  volunteer: ["Volunteer", "Help organise a local tech meetup in Prayagraj."],
+  speak: [
+    "Speak at an event",
+    "Propose a talk for a Prayagraj Tech Community event.",
+  ],
+  partner: [
+    "Partner with us",
+    "Get in touch with the organisers about partnering with Prayagraj Tech Community.",
+  ],
+  contact: [
+    "Contact",
+    "Send a message to the Prayagraj Tech Community organisers.",
+  ],
+  submit: [
+    "Submit a project",
+    "Share your project with the community in Prayagraj.",
+  ],
+  "code-of-conduct": [
+    "Code of conduct",
+    "Read the community guidelines for respectful participation and reporting concerns.",
+  ],
+};
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug?: string[] }>;
+}): Promise<Metadata> {
+  const path = (await params).slug?.join("/") || "";
+  const alternates = { canonical: "/" + path };
+  if (!path) return { alternates };
+  const detail = path.includes("/")
+    ? (await catalog()).items.find((x) => hasDetail(x) && x.path === "/" + path)
+    : undefined;
+  const values = detail
+    ? [detail.name, detail.body.slice(0, 155)]
+    : descriptions[path];
+  if (!values) return { robots: { index: false } };
+  return {
+    title: values[0] + " | Prayagraj Tech Community",
+    description: values[1],
+    alternates,
+  };
+}

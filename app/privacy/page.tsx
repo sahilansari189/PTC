@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 export const metadata = {
+  alternates: { canonical: "/privacy" },
   title: "Privacy policy | Prayagraj Tech Community",
   description:
     "How Prayagraj Tech Community handles member accounts, registrations and public profiles.",

@@ -1,4 +1,5 @@
 "use client";
+import BrandIcon from "../brand";
 import { socialUrl } from "../data";
 import GalleryPicker from "./gallery-picker";
 import Inbox, { useInboxUpdates } from "./inbox";
@@ -417,7 +418,7 @@ export default function Dashboard({
     <main className="studio wrap">
       <div className="bar">
         <Link href="/" className="logo">
-          <i aria-hidden="true" />
+          <BrandIcon />
           <span>
             Prayagraj Tech <br />
             Community
