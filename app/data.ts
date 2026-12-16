@@ -1,0 +1,92 @@
+export const nav = [
+  "Home",
+  "Events",
+  "Explore",
+  "Builders",
+  "Projects",
+  "Opportunities",
+  "About",
+];
+export const forms = [
+  "join",
+  "volunteer",
+  "speak",
+  "partner",
+  "contact",
+  "submit",
+];
+export const pages = [
+  "",
+  ...nav.slice(1).map((x) => x.toLowerCase()),
+  ...forms,
+  "blog",
+  "gallery",
+  "privacy",
+  "code-of-conduct",
+];
+export const socials: Record<string, string> = {};
+export const stats: Record<string, number> = {};
+export const titles: Record<string, string> = {
+  events: "Get out of the group chat.",
+  explore: "What’s happening in the community?",
+  builders: "Meet the people building Prayagraj.",
+  projects: "Built here. Shared with the world.",
+  gallery: "You had to be there.",
+  opportunities: "Your next opportunity might be closer than you think.",
+  blog: "Community articles",
+};
+export type Item = {
+  kind: string;
+  name: string;
+  tag: string;
+  body: string;
+  path: string;
+  date: string;
+  online: boolean;
+  links: Record<string, string>;
+  author: string;
+  index: number;
+  featured?: boolean;
+  open?: boolean;
+  votes?: number;
+  venue?: string;
+};
+
+type Entry = Pick<Item, "name" | "tag" | "body"> &
+  Partial<Omit<Item, "kind" | "index" | "path">> & {
+    slug: string;
+    public?: boolean;
+  };
+export const content: Record<keyof typeof emptyMessages, Entry[]> = {
+  events: [],
+  builders: [],
+  projects: [],
+  blog: [],
+  gallery: [],
+  opportunities: [],
+};
+export const emptyMessages = {
+  events: "No events announced yet.",
+  builders: "No public profiles yet.",
+  projects: "No projects published yet.",
+  blog: "No articles published yet.",
+  gallery: "No photos published yet.",
+  opportunities: "No opportunities posted yet.",
+};
+export const items: Item[] = Object.entries(content).flatMap(
+  ([kind, entries]) =>
+    entries
+      .filter((e) => kind !== "builders" || e.public === true)
+      .map((entry, index) => ({
+        date: "",
+        author: "",
+        online: false,
+        links: {},
+        ...entry,
+        kind,
+        index,
+        path: "/" + kind + "/" + entry.slug,
+      })),
+);
+export const hasDetail = (x: Item) =>
+  ["projects", "events", "builders", "blog"].includes(x.kind);

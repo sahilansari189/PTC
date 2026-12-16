@@ -1,0 +1,146 @@
+.studio {
+  min-height: 100vh;
+  padding-bottom: 64px;
+  overflow-wrap: anywhere;
+}
+.studio .bar,
+.studio .linkrow {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--edge);
+}
+.studio .bar {
+  flex-wrap: wrap;
+}
+.studio form,
+.studio aside {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.studio .login {
+  max-width: 440px;
+  margin: 10vh auto;
+  background: var(--surface);
+  padding: clamp(22px, 4vw, 44px);
+  border: 1px solid var(--edge);
+  border-radius: 18px;
+}
+.studio .login > svg {
+  color: var(--accent);
+  width: 32px;
+  height: 32px;
+}
+.studio h2 {
+  font-size: clamp(32px, 4vw, 54px);
+  margin: 8px 0;
+}
+.studio textarea,
+.studio select,
+.studio input:not([type="checkbox"]) {
+  border: 1px solid #54545c;
+  background: var(--bg);
+  padding: 12px;
+  border-radius: 8px;
+  color: var(--fg);
+  min-width: 0;
+}
+.studio input[type="search"] {
+  flex: 1;
+}
+.studio textarea {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+}
+.studio span {
+  font-size: 14px;
+  color: var(--muted);
+}
+.studio [role="status"]:not(:empty) {
+  padding: 14px 0;
+  color: var(--accent);
+}
+.studioGrid {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 5%;
+  margin-top: 42px;
+}
+.studio aside button {
+  justify-content: space-between;
+  padding: 14px;
+  border-radius: 8px;
+}
+.studio aside button[aria-pressed="true"] span {
+  color: black;
+}
+.studio .record > div {
+  flex: 1;
+  min-width: min(200px, 100%);
+}
+.studio dialog {
+  overscroll-behavior: contain;
+}
+.studio .linkrow {
+  border: 0;
+  padding: 0;
+}
+.studio .linkrow input:first-child {
+  width: 38%;
+}
+@media (max-width: 760px) {
+  .studioGrid {
+    display: block;
+  }
+  .studio aside {
+    flex-direction: row;
+    overflow: auto;
+    gap: 6px;
+    padding-bottom: 18px;
+  }
+  .studio .bar {
+    gap: 10px;
+  }
+  .studio .login {
+    margin: 6vh auto;
+  }
+}
+.studio .upload {
+  border: 1px dashed var(--edge);
+  border-radius: 12px;
+  padding: 16px;
+  display: grid;
+  gap: 10px;
+}
+.upload input::file-selector-button {
+  background: var(--lime);
+  color: black;
+  padding: 7px 12px;
+  border-radius: 5px;
+  margin-right: 10px;
+  cursor: pointer;
+}
+.submission {
+  margin: 18px 0;
+  padding: 18px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--edge);
+}
+.submission dl > div {
+  margin-top: 12px;
+  white-space: pre-wrap;
+}
+.submission dt {
+  color: var(--muted);
+  font-size: 14px;
+}
+.review {
+  margin-top: 24px;
+  padding: 20px;
+  border: 1px dashed var(--edge);
+}

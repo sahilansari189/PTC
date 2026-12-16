@@ -1,0 +1,212 @@
+import { database } from "../../database";
+import { memberTopic } from "../../member-events";
+import { builderId } from "../submissions/review";
+import { maxBytes, mediaPath } from "../../media";
+import { optimize } from "../../photo";
+import { schema } from "../../schema";
+import { z } from "zod";
+export const dynamic = "force-dynamic";
+const json = (data: unknown, status = 200) =>
+  Response.json(data, {
+    status,
+    headers: { "Cache-Control": "private, no-store" },
+  });
+const fail = (error: string, status = 400) => json({ error }, status);
+const fields = schema
+  .pick({
+    name: true,
+    role: true,
+    interests: true,
+    github: true,
+    linkedin: true,
+  })
+  .extend({
+    showEmail: z.boolean(),
+    open: z.boolean(),
+    removeImage: z.boolean(),
+  })
+  .strict();
+const unavailable = () =>
+  fail("Unable to load your profile. Please try again.", 503);
+async function handle(r: Request) {
+  const token = r.headers.get("authorization")?.match(/^Bearer (\S+)$/)?.[1];
+  if (!token) return fail("Please sign in.", 401);
+  const auth = database("read"),
+    server = database("submit");
+  if (!auth || !server) return unavailable();
+  const {
+    data: { user },
+  } = await auth.auth.getUser(token);
+  if (!user?.email || !user.email_confirmed_at)
+    return fail("Confirm your email and sign in again.", 403);
+  const email = user.email.toLowerCase();
+  const topic = memberTopic(email);
+  const matches = await server
+    .from("applications")
+    .select("id,payload")
+    .eq("payload->>type", "join")
+    .ilike("payload->>email", email.replace(/[\\%_]/g, "\\$&"))
+    .order("created_at", { ascending: false })
+    .limit(21);
+  if (matches.error) return unavailable();
+  const records = matches.data.filter(
+    (a) => a.payload.email?.toLowerCase() === email,
+  );
+  if (!records.length)
+    return r.method === "GET"
+      ? json({ status: "unregistered", topic })
+      : fail("No linked profile.", 403);
+  const ids = records.map((a) => builderId(a.id));
+  const profiles = await server
+    .from("community_content")
+    .select("id,name,tag,body,slug,links,open,published,profile_consent")
+    .eq("kind", "builders")
+    .in("id", ids);
+  if (profiles.error) return unavailable();
+  if (profiles.data.length > 1 || matches.data.length > 20)
+    return fail(
+      "Multiple registrations need review. Contact an organizer.",
+      409,
+    );
+  const profile = profiles.data[0];
+  const registration =
+    records.find((a) => builderId(a.id) === profile?.id) ?? records[0];
+  const p = registration.payload;
+  if (!p.public || !profile || !profile.profile_consent || !profile.published) {
+    if (r.method !== "GET")
+      return fail("Only published profiles can be edited.", 403);
+    return json({
+      topic,
+      status: !p.public
+        ? "private"
+        : profile
+          ? "unpublished"
+          : p.review === "rejected"
+            ? "rejected"
+            : "pending",
+    });
+  }
+  const view = (row: typeof profile) => ({
+    status: "published",
+    name: row.name,
+    role: row.tag,
+    interests: row.body,
+    slug: row.slug,
+    open: row.open,
+    github: row.links.GitHub || "",
+    linkedin: row.links.LinkedIn || "",
+    image: row.links.Image || "",
+    showEmail: row.links.Email?.toLowerCase() === "mailto:" + email,
+  });
+  if (r.method === "GET") return json({ ...view(profile), topic });
+  const size = Number(r.headers.get("content-length"));
+  if (!size || size > maxBytes + 65536)
+    return fail("Upload a picture up to 4 MB.", 413);
+  const form = await r.formData().catch(() => null);
+  if (
+    !form ||
+    Array.from(form.keys()).some((k) => !["profile", "photo"].includes(k))
+  )
+    return fail("Invalid request.");
+  let raw: unknown;
+  try {
+    raw = JSON.parse(String(form.get("profile")));
+  } catch {
+    return fail("Invalid profile.");
+  }
+  const parsed = fields.safeParse(raw);
+  if (!parsed.success) return fail(parsed.error.issues[0].message);
+  const v = parsed.data;
+  const phone = String(p.phone || "")
+    .replace(/\D/g, "")
+    .slice(-10);
+  const linkedin = v.linkedin?.split(/[?#]/)[0];
+  if (
+    [v.name, v.role, v.interests].some((x) =>
+      /@|(?:\d\D*){7}|https?:|wa\.me|whatsapp\.com/i.test(x),
+    ) ||
+    (phone &&
+      [v.github, linkedin, v.showEmail ? email : ""].some((x) =>
+        x?.replace(/\D/g, "").includes(phone),
+      ))
+  )
+    return fail(
+      "Keep contact details out of public text and phone numbers out of links.",
+    );
+  const links = { ...profile.links };
+  delete links.GitHub;
+  delete links.LinkedIn;
+  delete links.Email;
+  if (v.github) links.GitHub = v.github;
+  if (linkedin) links.LinkedIn = linkedin;
+  if (v.showEmail) {
+    if (!/^[^\s@?&#%]+@[^\s@?&#%]+$/.test(email))
+      return fail("This address cannot be used as a public link.");
+    links.Email = "mailto:" + email;
+  }
+  const old = links.Image;
+  if (v.removeImage) delete links.Image;
+  const file = form.get("photo"),
+    bucket = server.storage.from("ptc-media");
+  let key = "";
+  if (file !== null) {
+    if (!(file instanceof File) || file.size > maxBytes)
+      return fail("Choose an image up to 4 MB.");
+    let photo: Buffer;
+    try {
+      photo = await optimize(Buffer.from(await file.arrayBuffer()), 800);
+    } catch {
+      return fail("Choose a still JPEG, PNG or WebP up to 36 megapixels.");
+    }
+    key = "builders/" + crypto.randomUUID() + ".webp";
+    const upload = await bucket.upload(key, photo, {
+      contentType: "image/webp",
+      upsert: false,
+    });
+    if (upload.error) return fail("Photo upload failed. Please retry.", 502);
+    links.Image = "/api/media?key=" + key;
+  }
+  const saved = await server
+    .from("community_content")
+    .update({
+      name: v.name,
+      tag: v.role,
+      body: v.interests,
+      open: v.open,
+      links,
+    })
+    .eq("id", builderId(registration.id))
+    .eq("kind", "builders")
+    .eq("profile_consent", true)
+    .eq("published", true)
+    .eq("links", JSON.stringify(profile.links))
+    .select("id,name,tag,body,slug,links,open,published,profile_consent")
+    .maybeSingle();
+  if (saved.error || !saved.data) {
+    if (key) {
+      const check = await server
+        .from("community_content")
+        .select("id")
+        .eq("links->>Image", links.Image)
+        .limit(1);
+      if (!check.error && !check.data.length) await bucket.remove([key]);
+    }
+    return fail("Unable to save. Refresh your profile and try again.", 409);
+  }
+  if (
+    old !== links.Image &&
+    mediaPath.test(old) &&
+    old.startsWith("/api/media?key=builders/")
+  ) {
+    const refs = await server
+      .from("community_content")
+      .select("id")
+      .eq("links->>Image", old)
+      .limit(1);
+    if (!refs.error && !refs.data.length)
+      await bucket.remove([old.split("=")[1]]);
+  }
+  return json(view(saved.data));
+}
+export const GET = handle;
+export const POST = handle;

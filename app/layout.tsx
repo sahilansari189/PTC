@@ -1,0 +1,34 @@
+import { catalog } from "./database";
+export const dynamic = "force-dynamic";
+import "@fontsource-variable/geist";
+import "@fontsource/jetbrains-mono/500.css";
+import "./style.css";
+import { Shell } from "./ui";
+export const metadata = {
+  metadataBase: new URL(process.env.SITE_URL || "http://localhost:3000"),
+  title: "Prayagraj Tech Community • Where Prayagraj Builds.",
+  description:
+    "The Sangam of Technology, Talent & Ideas. Find events, projects and collaborators in Prayagraj.",
+};
+export default async function Layout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const data = await catalog();
+  const url = process.env.SUPABASE_URL,
+    key = process.env.SUPABASE_PUBLISHABLE_KEY;
+  const config =
+    url?.startsWith("https://") && key?.startsWith("sb_publishable_")
+      ? { url, key }
+      : undefined;
+  return (
+    <html lang="en">
+      <body>
+        <Shell {...data} config={config}>
+          {children}
+        </Shell>
+      </body>
+    </html>
+  );
+}

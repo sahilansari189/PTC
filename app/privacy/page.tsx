@@ -1,0 +1,30 @@
+import Link from "next/link";
+
+export const metadata = {
+  title: "Privacy policy | Prayagraj Tech Community",
+  description: "How Prayagraj Tech Community handles member accounts, registrations and public profiles.",
+};
+
+const sections = [
+  ["Signing in with Google", "When you choose Google, Google shares your account identifier, name, email address, verification status and profile picture if available. Supabase Auth uses these details to sign you in. We use your verified email to find your existing registration and open your dashboard. We do not request access to your Gmail messages or Google Drive."],
+  ["Joining the community", "We use details you submit, such as your name, email, WhatsApp number, role, interests and messages, to review registrations, respond to requests and coordinate community activities. We use your communication preferences for community updates. Your WhatsApp number stays private and is excluded from the public Builders directory."],
+  ["What other people can see", "Signing in alone does not publish a profile. If you opt in and an organizer approves your profile, visitors can see your name, role, interests, uploaded photo and social links. Your email appears only if you choose to display it. Public profiles and images can be indexed or copied by others. You can edit your profile in the member dashboard."],
+  ["Storage and service providers", "Supabase handles authentication, database records and image storage. Our hosting provider processes requests, including IP addresses and browser information, to deliver and protect the site. Authorized organizers review submissions. Your browser stores session information, preferences, bookmarks and votes. Sign out on shared devices."],
+  ["Retention and removal", "We keep account and registration details while needed to manage membership, respond to requests and meet legal obligations. You can ask us to correct or delete your data, unpublish your profile or stop community messages. We may verify your identity before acting. Removing Google access does not by itself delete your community account."],
+];
+
+export default function Privacy() {
+  return (
+    <article className="wrap" style={{ maxWidth: 840, paddingBlock: "clamp(48px,8vw,104px)" }}>
+      <small>PRAYAGRAJ TECH COMMUNITY / 16 DEC 2026</small>
+      <h1 style={{fontSize:"clamp(2.6rem,7vw,5rem)",lineHeight:1.08,marginBlock:"24px"}}>Privacy policy</h1>
+      <p>Prayagraj Tech Community uses your information to run this website, connect members and organize events in Prayagraj, India.</p>
+      {[...sections, ["Contact the organizers", ""]].map(([title, body]) => (
+        <div key={title} style={{borderTop:"1px solid currentColor",marginTop:36,paddingTop:24}}>
+          <h2 style={{fontSize:"clamp(1.4rem,3vw,2rem)",letterSpacing:"-0.03em",margin:"0 0 12px"}}>{title}</h2>
+          <p style={{lineHeight:1.75}}>{body || <>Use our <Link className="underline" href="/contact">contact form</Link> with your registration email and describe your privacy request. Please leave out passwords and sign-in codes.</>}</p>
+        </div>
+      ))}
+    </article>
+  );
+}
