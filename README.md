@@ -6,7 +6,7 @@ For Chrome smoke tests start an offline build with `npm start -- -p 3110` then r
 
 ## Deployment
 
-Import this directory into Vercel as Next.js. Set SITE_URL to the canonical HTTPS origin without a trailing slash and rebuild. Keep the server runtime for API routes. No keys are needed to browse.
+Vercel deploys pushes to the main branch of sahilansari189/PTC to https://prayagraj-tech-community.vercel.app. Check the commit and build status in the prayagraj-tech-community project before verifying production. For a new environment, set SITE_URL to the canonical HTTPS origin without a trailing slash and rebuild. Keep the server runtime for API routes. No keys are needed to browse.
 
 
 ## Connect Supabase
