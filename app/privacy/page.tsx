@@ -9,6 +9,10 @@ export const metadata = {
 
 const sections = [
   [
+    "Website analytics",
+    "We use Vercel Web Analytics to see which pages people visit and how often. We remove query strings and fragments from page addresses before sending pageviews.",
+  ],
+  [
     "Signing in with Google",
     "When you choose Google, Google shares your account identifier, name, email address, verification status and profile picture if available. Supabase Auth uses these details to sign you in. We use your verified email to find your existing registration and open your dashboard. We do not request access to your Gmail messages or Google Drive.",
   ],

@@ -1,3 +1,4 @@
+import SiteAnalytics from "./site-analytics";
 import { catalog } from "./database";
 export const dynamic = "force-dynamic";
 import "@fontsource-variable/geist";
@@ -32,6 +33,7 @@ export default async function Layout({
         <Shell {...data} config={config}>
           {children}
         </Shell>
+        <SiteAnalytics />
       </body>
     </html>
   );
