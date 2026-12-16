@@ -1,6 +1,6 @@
 "use client";
 import Member from "./member";
-import { mediaPath } from "./media";
+import { eventPhotos, mediaPath } from "./media";
 import { emptyMessages } from "./data";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -18,7 +18,15 @@ import {
   CalendarPlus,
   MessageCircle,
 } from "lucide-react";
-import { nav, pages, hasDetail, Item, titles, socials } from "./data";
+import {
+  nav,
+  pages,
+  hasDetail,
+  Item,
+  titles,
+  directory,
+  socialUrl,
+} from "./data";
 const route = (n: string) => (n === "Home" ? "/" : "/" + n.toLowerCase());
 import { createContext, useContext } from "react";
 const Catalog = createContext<Item[]>([]);
@@ -33,6 +41,9 @@ export function Shell({
   items: Item[];
   failed: boolean;
 }) {
+  const socials = directory(items, "socials").filter((x) =>
+    socialUrl(x.links.Profile),
+  );
   const detail = items.filter(hasDetail);
   const path = usePathname(),
     modal = useRef<HTMLDialogElement>(null);
@@ -61,14 +72,20 @@ export function Shell({
         <div className="wrap barFrame">
           <Link href="/" className="logo" onClick={() => open(false)}>
             <i aria-hidden="true" />
-            <span>Prayagraj Tech <em>Community</em></span>
+            <span>
+              Prayagraj Tech <em>Community</em>
+            </span>
           </Link>
           <nav id="mainNav" aria-label="Main" className={menu ? "show" : ""}>
             {nav.map((n) => (
               <Link
                 key={n}
                 onClick={() => open(false)}
-                aria-current={path === route(n) || path.startsWith(route(n) + "/") ? "page" : undefined}
+                aria-current={
+                  path === route(n) || path.startsWith(route(n) + "/")
+                    ? "page"
+                    : undefined
+                }
                 href={route(n)}
               >
                 {n}
@@ -82,7 +99,10 @@ export function Shell({
           <div className="barActions">
             <button
               aria-label="Search"
-              onClick={() => { open(false); modal.current?.showModal(); }}
+              onClick={() => {
+                open(false);
+                modal.current?.showModal();
+              }}
             >
               <Search />
             </button>
@@ -90,12 +110,11 @@ export function Shell({
               {light ? <Moon /> : <Sun />}
             </button>
             <Member config={config} closeMenu={() => open(false)} />
-            <Link
-              className="barJoin"
-              onClick={() => open(false)}
-              href="/join"
-            >
-              <span>Join<span className="joinSuffix"> Community</span></span><ArrowUpRight />
+            <Link className="barJoin" onClick={() => open(false)} href="/join">
+              <span>
+                Join<span className="joinSuffix"> Community</span>
+              </span>
+              <ArrowUpRight />
             </Link>
             <button
               className="mobile"
@@ -108,7 +127,13 @@ export function Shell({
             </button>
           </div>
         </div>
-        {menu && <button className="menuShade" aria-label="Close navigation" onClick={() => open(false)} />}
+        {menu && (
+          <button
+            className="menuShade"
+            aria-label="Close navigation"
+            onClick={() => open(false)}
+          />
+        )}
       </header>
       <dialog ref={modal} aria-label="Search community">
         <button aria-label="Close" onClick={() => modal.current?.close()}>
@@ -143,7 +168,10 @@ export function Shell({
           ))}
       </dialog>
       <Catalog.Provider value={items}>
-        <main key={path} className={path === "/" ? "homePage" : undefined}>
+        <main
+          key={path}
+          className={path === "/" ? "homePage" : "homePage innerPage"}
+        >
           {failed && (
             <p className="wrap" role="alert">
               Community listings are temporarily unavailable.
@@ -152,7 +180,7 @@ export function Shell({
           {children}
         </main>
       </Catalog.Provider>
-      <footer className={path === "/" ? "wrap homeFooter" : "wrap"}>
+      <footer className="wrap homeFooter">
         <h2>
           SEE YOU AT
           <br />
@@ -164,15 +192,23 @@ export function Shell({
               {n.replaceAll("-", " ")}
             </Link>
           ))}
-          {Object.entries(socials).map(([n, url]) => (
-            <a
-              key={n}
-
-              href={url}
+          {socials.length > 0 && (
+            <nav
+              className="communitySocials"
+              aria-label="Community social links"
             >
-              {n}
-            </a>
-          ))}
+              {socials.map(({ path, name, links }) => (
+                <a
+                  key={path}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  href={links.Profile}
+                >
+                  {name}
+                </a>
+              ))}
+            </nav>
+          )}
         </div>
         <p>Made with curiosity in Prayagraj, India.</p>
         <small>&gt; community.status()　● Active and building_</small>
@@ -188,6 +224,7 @@ function read(key: string): string[] {
 }
 export function Board({ kind, item }: { kind: string; item?: Item }) {
   const items = useContext(Catalog);
+  const homeEvents = usePathname() === "/" && kind === "events";
   const [now] = useState(() => Date.now());
   const feed = kind === "explore",
     gallery = kind === "gallery",
@@ -233,7 +270,7 @@ export function Board({ kind, item }: { kind: string; item?: Item }) {
     : [
         "All",
         ...new Set(pool.map((x) => x.tag)),
-        ...(events ? ["Online", "Past Events"] : []),
+        ...(events ? ["Online", "Upcoming", "Past Events"] : []),
       ];
   const count = (x: Item) => (x.votes ?? 0) + Number(votes.includes(x.path));
   const list = pool.filter(
@@ -243,15 +280,28 @@ export function Board({ kind, item }: { kind: string; item?: Item }) {
         .includes(q.toLowerCase()) &&
       (!events ||
         item ||
+        !["Past Events", "Upcoming"].includes(filter) ||
         Date.parse(x.date + "T19:00:00+05:30") < now ===
           (filter === "Past Events")) &&
-      (["All", "Latest", "Trending", x.tag].includes(filter) ||
+      (["All", "Latest", "Trending", "Upcoming", "Past Events", x.tag].includes(
+        filter,
+      ) ||
         filter.toLowerCase() === x.kind ||
         (filter === "Online" && x.online) ||
         (filter === "Bookmarks" && marks.includes(x.path))),
   );
   if (filter === "Trending") list.sort((a, b) => count(b) - count(a));
-  if (filter === "Latest") list.sort((a, b) => b.date.localeCompare(a.date));
+  if (filter === "Latest" || filter === "Past Events")
+    list.sort((a, b) => b.date.localeCompare(a.date));
+  if (events) {
+    const delta = (x: Item) => Date.parse(x.date + "T19:00:00+05:30") - now;
+    list.sort((a, b) => {
+      const left = delta(a),
+        right = delta(b);
+      if (left < 0 !== right < 0) return left < 0 ? 1 : -1;
+      return left < 0 ? right - left : left - right;
+    });
+  }
   async function share(x: Item) {
     const url = location.origin + x.path;
     try {
@@ -282,6 +332,7 @@ export function Board({ kind, item }: { kind: string; item?: Item }) {
           }}
         />
       );
+    if (events) return null;
     return (
       <div className={"poster p" + (x.index % 4)}>
         <strong>
@@ -294,7 +345,11 @@ export function Board({ kind, item }: { kind: string; item?: Item }) {
     );
   }
   return (
-    <section className="wrap listing" data-board={kind}>
+    <section
+      className="wrap listing"
+      data-board={kind}
+      data-detail={item ? "true" : undefined}
+    >
       <small>
         {"//"} {kind}
       </small>
@@ -337,8 +392,10 @@ export function Board({ kind, item }: { kind: string; item?: Item }) {
                         : emptyMessages[kind as keyof typeof emptyMessages]}
             </p>
           )}
-          {list.map((x) => {
-            const id = x.path,
+          {(homeEvents ? list.slice(0, 3) : list).map((x) => {
+            const photos = events ? eventPhotos(x.links) : [],
+              past = events && Date.parse(x.date + "T19:00:00+05:30") < now,
+              id = x.path,
               d = x.date.replaceAll("-", ""),
               member = x.kind === "builders",
               post = x.kind === "blog",
@@ -368,6 +425,7 @@ export function Board({ kind, item }: { kind: string; item?: Item }) {
                     : x.featured && events
                       ? "Featured · "
                       : ""}
+                  {past && "Past event · "}
                   {x.tag}
                 </small>
                 <h3>
@@ -382,41 +440,63 @@ export function Board({ kind, item }: { kind: string; item?: Item }) {
                 {events && (
                   <>
                     <p>
-                      {x.date} · 17:00 IST ·{" "}
+                      {x.date} · {past ? "" : "17:00 IST · "}{" "}
                       {x.online ? "Online" : x.venue || "Offline"}
                     </p>
-                    {x.links.Register ? null : (
-                      <button disabled>Register · unavailable</button>
-                    )}{" "}
-                    <a
-                      aria-label="Add to calendar"
-                      download="Prayagraj Tech Community.ics"
-                      href={
-                        "data:text/calendar;charset=utf-8," +
-                        encodeURIComponent(
-                          [
-                            "BEGIN:VCALENDAR",
-                            "VERSION:2.0",
-                            "PRODID:-//Prayagraj Tech Community//EN",
-                            "BEGIN:VEVENT",
-                            "UID:" + id + "@ptc",
-                            "DTSTAMP:" + d + "T100000Z",
-                            "DTSTART:" + d + "T113000Z",
-                            "DTEND:" + d + "T133000Z",
-                            "SUMMARY:" + x.name,
-                            "END:VEVENT",
-                            "END:VCALENDAR",
-                            "",
-                          ].join("\r\n"),
-                        )
-                      }
-                    >
-                      <CalendarPlus />
-                    </a>
+                    {x.author && <p>Hosted by {x.author}</p>}
+                    {item && photos.length > 0 && (
+                      <div className="eventAlbum">
+                        {photos.map((url, i) => (
+                          <a
+                            href={url}
+                            key={url}
+                            aria-label={x.name + " photo " + (i + 1)}
+                            style={{ backgroundImage: "url(" + url + ")" }}
+                          />
+                        ))}
+                      </div>
+                    )}
+                    {!past && (
+                      <>
+                        {x.links.Register ? null : (
+                          <button disabled>Register · unavailable</button>
+                        )}{" "}
+                        <a
+                          aria-label="Add to calendar"
+                          download="Prayagraj Tech Community.ics"
+                          href={
+                            "data:text/calendar;charset=utf-8," +
+                            encodeURIComponent(
+                              [
+                                "BEGIN:VCALENDAR",
+                                "VERSION:2.0",
+                                "PRODID:-//Prayagraj Tech Community//EN",
+                                "BEGIN:VEVENT",
+                                "UID:" + id + "@ptc",
+                                "DTSTAMP:" + d + "T100000Z",
+                                "DTSTART:" + d + "T113000Z",
+                                "DTEND:" + d + "T133000Z",
+                                "SUMMARY:" + x.name,
+                                "END:VEVENT",
+                                "END:VCALENDAR",
+                                "",
+                              ].join("\r\n"),
+                            )
+                          }
+                        >
+                          <CalendarPlus />
+                        </a>
+                      </>
+                    )}
                   </>
                 )}
                 {Object.entries(x.links)
-                  .filter(([n]) => n !== "Image")
+                  .filter(
+                    ([n, v]) =>
+                      n !== "Image" &&
+                      !photos.includes(v) &&
+                      !(past && n === "Register"),
+                  )
                   .map(([n, url]) => (
                     <a
                       key={n}
@@ -471,6 +551,11 @@ export function Board({ kind, item }: { kind: string; item?: Item }) {
           })}
         </div>
       </div>
+      {homeEvents && list.length > 3 && (
+        <Link className="btn mt-6" href="/events">
+          View all events ↗
+        </Link>
+      )}
       {kind === "projects" && (
         <Link href="/submit" className="btn primary mt-6">
           Submit Your Project ↗
@@ -509,4 +594,3 @@ export function Board({ kind, item }: { kind: string; item?: Item }) {
     </section>
   );
 }
-

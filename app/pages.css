@@ -1,0 +1,162 @@
+/* Interior layouts share the homepage type, cards and footer. */
+.innerPage {min-height:65vh}
+.innerPage .listing {
+  display:block;
+  background:url(/confluence.svg) right clamp(36px,4vw,64px) / min(26%,340px) auto no-repeat;
+}
+.innerPage .listing > h2 {
+  max-width:72%;
+  font-size:clamp(40px,6.1vw,106px);
+  overflow-wrap:anywhere;
+}
+.innerPage .listing > p {max-width:min(62ch,68%)}
+.innerPage .listing > div {margin-top:clamp(40px,5vw,84px)}
+.innerPage .listing details {
+  border-block:1px solid var(--edge);
+  padding:18px 0;
+  margin-bottom:28px;
+}
+.innerPage .listing summary {cursor:pointer;width:fit-content}
+.innerPage .listing input {display:block;max-width:550px;background:var(--surface)}
+.innerPage .listing details button {padding:9px 16px;border-radius:99px}
+.innerPage .listing details button:hover {border-color:var(--accent)}
+.innerPage .listing .cards {
+  grid-template-columns:repeat(auto-fill,minmax(min(100%,305px),1fr));
+  gap:22px;
+}
+.innerPage .listing .cards > p {
+  min-height:140px;
+  justify-content:center;
+  border-radius:20px;
+  background:var(--surface);
+}
+.innerPage .listing .cards article {padding:clamp(20px,2.1vw,36px)}
+.innerPage .listing[data-detail] .cards {grid-template-columns:minmax(0,1fr)}
+.innerPage .listing[data-detail] article {padding:clamp(22px,4vw,68px)}
+.innerPage .listing[data-detail] article p {max-width:70ch;line-height:1.75}
+.innerPage .listing[data-detail] .avatar {width:138px;height:138px}
+.innerPage .listing .profileLink:hover {border-color:var(--accent)}
+.innerPage .join {background:transparent;border:0}
+.innerPage .join h2::first-letter {text-transform:uppercase}
+.innerPage .join form,.myProfile form {
+  min-width:0;
+  padding:clamp(18px,3vw,46px);
+  background:var(--surface);
+  border:1px solid var(--edge);
+  border-radius:24px;
+}
+.innerPage .join .wrap {align-items:start}
+.innerPage .join .wrap:has(> p) {grid-template-rows:auto auto 1fr}
+.innerPage .join form {grid-row:1/4}
+.innerPage .join .wrap::after {
+  content:"";
+  grid-column:1;
+  width:76%;
+  aspect-ratio:2.5;
+  margin-top:42px;
+  background:url(/confluence.svg) center/contain no-repeat;
+}
+.innerPage > section.wrap:not([class*="Block"],.listing,.myProfile) {
+  margin-block:var(--space);
+  padding:clamp(26px,5vw,90px);
+  border-radius:24px;
+  background:var(--surface);
+}
+.innerPage > section.wrap > a:not(.btn),.policy a {color:var(--accent);display:inline-block;margin-top:16px}
+.innerPage > section.wrap:not(.listing) > p {line-height:1.7}
+.innerPage .policy {background:none;border:0;transform:none;padding-inline:0}
+.policy h1 {letter-spacing:-.065em}
+.policy > div {border-top:1px solid var(--edge);margin-top:36px;padding-top:28px}
+.policy > div h2::before {
+  content:"";
+  display:inline-block;
+  width:.46em;height:.46em;
+  margin-right:.5em;
+  border-radius:100% 100% 0 0;
+  background:var(--dusk);
+}
+.policy p a {display:inline;margin:0}
+dialog.memberWindow,.innerPage dialog,.studio dialog {border-radius:24px;border:1px solid var(--edge)}
+@media(min-width:901px) {
+  .innerPage .listing > .feed:has(details) {
+    display:grid;
+    grid-template-columns:240px minmax(0,1fr);
+    gap:36px;
+  }
+  .innerPage .listing .feed details {align-self:start}
+  .innerPage .listing .feed details button {display:block;width:100%;text-align:left;border-radius:12px}
+}
+@media(max-width:900px) {
+  .innerPage .join .wrap {display:block}
+  .innerPage .join form {margin-top:26px;grid-template-columns:minmax(0,1fr)}
+  .innerPage .join .wrap::after {display:none}
+}
+@media(max-width:650px) {
+  .innerPage .listing {background-size:86px;background-position:right 34px}
+  .innerPage .listing > h2 {max-width:none;font-size:clamp(31px,8.5vw,50px);margin-top:32px}
+  .innerPage .listing > p {max-width:none}
+  .innerPage .listing details button {padding:8px 12px}
+  .innerPage .listing .cards > p {justify-content:flex-start}
+}
+.eventAlbum {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;margin-block:20px}
+.eventAlbum a {display:block;aspect-ratio:4/3;background:center/cover;border-radius:16px}
+.eventAlbum a:hover {outline:2px solid var(--accent)}
+
+.organisers {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,350px),1fr));
+  gap:18px;
+  margin:36px 0 16px;
+  list-style:none;
+  padding:0;
+}
+.organisers li {
+  display:flex;
+  align-items:center;
+  gap:clamp(12px,2vw,28px);
+  background:var(--bg);
+  padding:clamp(14px,2vw,28px);
+  border:1px solid var(--edge);
+  border-radius:22px;
+}
+.organisers img,.organisers .initials {width:clamp(64px,9vw,120px);aspect-ratio:1;height:auto;object-fit:cover;object-position:50% 32%;border-radius:50%}
+.organisers strong {font-size:clamp(18px,2vw,30px);letter-spacing:-.04em;line-height:1.1}
+.organisers li > div {min-width:0;overflow-wrap:anywhere}
+.organisers .initials {flex:none;display:grid;place-items:center;background:var(--dusk);font-size:24px;color:#131315;font-weight:700}
+.teamProfiles {display:flex;gap:6px 16px;flex-wrap:wrap}
+.teamProfiles a {display:inline-flex;align-items:center;gap:5px;display:block;font:clamp(11px,1vw,14px) var(--mono);margin-top:6px;color:var(--muted);overflow-wrap:anywhere}
+.organisers svg {margin-left:auto;color:var(--accent);flex:none}
+.organisers a:is(:hover,:focus-visible) {color:var(--accent);text-decoration:underline}
+.communitySocials {grid-column:1/-1;display:flex;flex-wrap:wrap;gap:12px 26px;border-top:1px solid var(--edge);padding-top:18px;margin-top:10px;color:var(--fg)}
+.communitySocials a::after {content:" ↗";color:var(--accent)}
+@media(max-width:430px) {
+  .organisers svg {display:none}
+  .organisers span {min-width:0}
+}
+
+button.cropTrigger {display:inline-flex;align-items:center;gap:7px;margin:8px 12px 8px 0;color:var(--accent)}
+dialog.pictureCrop[open] {
+  display:grid;
+  gap:15px;
+  width:min(92vw,460px);
+  max-height:92dvh;
+  padding:clamp(16px,4vw,28px);
+  overflow:auto;
+  border-radius:22px;
+  background:var(--surface);
+  color:var(--fg);
+  border:1px solid var(--edge);
+}
+dialog.pictureCrop h3 {margin:0;font-size:24px;letter-spacing:-.04em}
+dialog.pictureCrop p {font-size:14px;margin:0;line-height:1.4;color:var(--muted)}
+.cropFrame {position:relative;justify-self:center;width:min(100%,42dvh);overflow:hidden;border-radius:12px;background:#19191c}
+.cropFrame canvas {display:block;width:100%;aspect-ratio:1;cursor:grab;touch-action:none}
+.cropFrame canvas:active {cursor:grabbing}
+.cropFrame::after {content:"";position:absolute;inset:0;pointer-events:none;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 500px #0009}
+.cropFrame:focus-within {outline:2px solid var(--accent);outline-offset:3px}
+dialog.pictureCrop label {display:block;font-size:14px}
+dialog.pictureCrop label input[type=range] {width:100%;height:28px;margin:6px 0 0;padding:0;border:0;accent-color:var(--accent);cursor:pointer}
+.cropActions {display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+dialog.pictureCrop .cropActions button {font-size:14px;color:var(--fg);padding:8px 0}
+.cropActions button:first-child {margin-right:auto}
+dialog.pictureCrop .cropActions .btn {background:var(--lime);color:#111;padding:12px 16px}

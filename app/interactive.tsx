@@ -1,4 +1,5 @@
 "use client";
+import PictureCrop from "./picture-crop";
 import { maxBytes } from "./media";
 import { useWatch } from "react-hook-form";
 import { useState, useEffect, useRef } from "react";
@@ -24,21 +25,21 @@ export function People() {
   return (
     <section className="wrap peopleBlock">
       <div className="shifts">
-      {[
-        "Watching → Building",
-        "Scrolling → Shipping",
-        "Competing → Collaborating",
-        "Searching → Creating",
-        "Waiting → Starting",
-      ].map((x) => (
-        <motion.h3
-          key={x}
-          initial={reduce ? false : { opacity: 0.4, x: -15 }}
-          whileInView={{ opacity: 1, x: 0 }}
-        >
-          <span>{x.split(" → ")[0]}</span> <b>→</b> {x.split(" → ")[1]}
-        </motion.h3>
-      ))}
+        {[
+          "Watching → Building",
+          "Scrolling → Shipping",
+          "Competing → Collaborating",
+          "Searching → Creating",
+          "Waiting → Starting",
+        ].map((x) => (
+          <motion.h3
+            key={x}
+            initial={reduce ? false : { opacity: 0.4, x: -15 }}
+            whileInView={{ opacity: 1, x: 0 }}
+          >
+            <span>{x.split(" → ")[0]}</span> <b>→</b> {x.split(" → ")[1]}
+          </motion.h3>
+        ))}
       </div>
       {Object.keys(stats).length > 0 && (
         <p>
@@ -208,6 +209,19 @@ export function Form({ type }: { type: string }) {
                     role="img"
                     aria-label="Profile picture preview"
                     style={{ backgroundImage: "url(" + preview + ")" }}
+                  />
+                  <PictureCrop
+                    onApply={(files) => {
+                      const field = picture.current;
+                      if (field) {
+                        field.files = files;
+                        field.dispatchEvent(
+                          new Event("change", { bubbles: true }),
+                        );
+                      }
+                    }}
+                    preview={preview}
+                    busy={isSubmitting}
                   />
                   <button
                     type="button"

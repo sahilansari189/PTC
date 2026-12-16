@@ -1,5 +1,5 @@
 import { database } from "../../database";
-import { mediaLabels, mediaPath, maxBytes } from "../../media";
+import { photoKey, mediaLabels, mediaPath, maxBytes } from "../../media";
 import { optimize } from "../../photo";
 export const dynamic = "force-dynamic";
 const fail = (status: number) => new Response(null, { status });
@@ -32,7 +32,7 @@ export async function GET(r: Request) {
     .from("community_content")
     .select("id")
     .eq("published", true)
-    .eq("links->>Image", "/api/media?key=" + key)
+    .or(mediaReferences(key))
     .limit(1);
   if (error) return fail(503);
   if (!data.length && !(await authorized(r))) return fail(404);
@@ -56,7 +56,7 @@ export async function POST(r: Request) {
   try {
     image = await optimize(
       Buffer.from(await r.arrayBuffer()),
-      kind === "builders" ? 800 : 2048,
+      kind === "builders" || kind === "organisers" ? 800 : 2048,
     );
   } catch {
     return fail(415);
@@ -76,10 +76,19 @@ export async function DELETE(r: Request) {
   const { data, error } = await server
     .from("community_content")
     .select("id")
-    .eq("links->>Image", "/api/media?key=" + key)
+    .or(mediaReferences(key))
     .limit(1);
   if (error) return fail(503);
   if (data.length) return fail(409);
   const result = await server.storage.from("ptc-media").remove([key]);
   return fail(result.error ? 502 : 204);
+}
+
+function mediaReferences(key: string) {
+  // path() limits the key to the storage folder and a UUID filename.
+  const url = "/api/media?key=" + key;
+  const cover = 'links->>Image.eq."' + url + '"';
+  return key.startsWith("events/")
+    ? cover + ",links->>" + photoKey(url) + '.eq."' + url + '"'
+    : cover;
 }

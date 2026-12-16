@@ -1,10 +1,17 @@
 "use client";
+import { socialUrl } from "../data";
 import Inbox, { useInboxUpdates } from "./inbox";
 import Uploader, { cleanup, mediaRequest } from "./uploader";
-import { mediaLabels, mediaPath } from "../media";
+import { eventPhotos, photoKey, mediaLabels, mediaPath } from "../media";
 import Link from "next/link";
 import { createClient } from "@supabase/supabase-js";
-import { useState, useEffect, useRef, useCallback, type FormEvent } from "react";
+import {
+  useState,
+  useEffect,
+  useRef,
+  useCallback,
+  type FormEvent,
+} from "react";
 import {
   Plus,
   LogOut,
@@ -21,6 +28,8 @@ const sections = [
   "Projects",
   "Opportunities",
   "Gallery",
+  "Organisers",
+  "Socials",
 ];
 export type Entry = {
   id: string;
@@ -70,6 +79,9 @@ export default function Dashboard({
   const updates = useInboxUpdates(db, user);
   const kind = section.toLowerCase(),
     event = kind === "events",
+    organiser = kind === "organisers",
+    social = kind === "socials",
+    directoryEntry = organiser || social,
     builder = kind === "builders";
   const { clearUpdates } = updates;
   const clear = useCallback(() => {
@@ -156,7 +168,7 @@ export default function Dashboard({
     select(row);
     link(
       Object.entries(row?.links ?? {}).filter(
-        ([n, v]) => n !== "Image" || !mediaPath.test(v),
+        ([n, v]) => !mediaPath.test(v) || (n !== "Image" && n !== photoKey(v)),
       ),
     );
     reset((x) => x + 1);
@@ -167,18 +179,27 @@ export default function Dashboard({
     const form = new FormData(e.currentTarget),
       get = (k: string) => String(form.get(k) ?? "").trim();
     run(async () => {
-      const slug = get("slug") || slugify(get("name"));
-      if (!slug || !get("name") || !get("body") || !get("tag"))
+      const slug = directoryEntry
+        ? edit?.slug || crypto.randomUUID()
+        : get("slug") || slugify(get("name"));
+      if (directoryEntry && !get("name")) throw Error("Enter a name.");
+      if (
+        !directoryEntry &&
+        (!slug || !get("name") || !get("body") || !get("tag"))
+      )
         throw new Error(
           "Enter a title, category, description and valid URL slug.",
         );
       if (builder && form.has("published") && !form.has("profile_consent"))
         throw new Error("Confirm permission before publishing a profile.");
-      const pairs = links.map(([label, href]) => [label.trim(), href.trim()]);
+      const pairs = social
+        ? [["Profile", get("profile")]]
+        : links.map(([label, href]) => [label.trim(), href.trim()]);
       if (
         pairs.some(
           ([label, href]) =>
             !label ||
+            (directoryEntry && (label === "Image" || !socialUrl(href))) ||
             (!/^https:\/\//i.test(href) &&
               !(
                 builder &&
@@ -193,8 +214,8 @@ export default function Dashboard({
         kind,
         slug,
         name: get("name"),
-        body: get("body"),
-        tag: get("tag"),
+        body: directoryEntry ? "" : get("body"),
+        tag: organiser ? "Organiser" : social ? "Community link" : get("tag"),
         author: get("author"),
         date: get("date") || null,
         venue: get("venue"),
@@ -207,8 +228,15 @@ export default function Dashboard({
       };
       const file = form.get("media"),
         oldImage = edit?.links.Image;
-      let uploaded: string | undefined;
-      if (file instanceof File && file.size) {
+      const created: string[] = [];
+      const photos = event ? eventPhotos(edit?.links ?? {}) : [];
+      const removed = form.getAll("removePhoto");
+      const files = form
+        .getAll("photos")
+        .filter((f): f is File => f instanceof File && f.size > 0);
+      for (const url of photos)
+        if (!removed.includes(url)) values.links[photoKey(url)] = url;
+      async function upload(file: File): Promise<string> {
         const res = await mediaRequest(
           db,
           "/api/media?kind=" + kind,
@@ -223,39 +251,66 @@ export default function Dashboard({
                 ? "Choose a valid still JPEG, PNG or WebP under 36 megapixels."
                 : "Upload failed. Check admin access and Storage.",
           );
-        uploaded = (await res.json()).image;
-        values.links.Image = uploaded;
-      } else if (
-        oldImage &&
-        mediaPath.test(oldImage) &&
-        !form.has("removeImage") &&
-        !values.links.Image
-      )
-        values.links.Image = oldImage;
-      if (form.has("removeImage") && !uploaded) delete values.links.Image;
-      const table = db.from("community_content");
-      const { data, error } = await (
-        edit ? table.update(values).eq("id", edit.id).eq("published", edit.published) : table.insert(values)
-      )
-        .select()
-        .single();
-      if (error) {
-        const warning = await cleanup(db, uploaded);
+        const url = (await res.json()).image;
+        created.push(url);
+        return url;
+      }
+      try {
+        for (const f of files) {
+          const url = await upload(f);
+          values.links[photoKey(url)] = url;
+        }
+        let uploaded: string | undefined;
+        if (file instanceof File && file.size) {
+          uploaded = await upload(file);
+          values.links.Image = uploaded;
+        } else if (
+          oldImage &&
+          mediaPath.test(oldImage) &&
+          !form.has("removeImage") &&
+          !values.links.Image
+        )
+          values.links.Image = oldImage;
+        if (form.has("removeImage") && !uploaded) delete values.links.Image;
+        const table = db.from("community_content");
+        const { data, error } = await (
+          edit
+            ? table
+                .update(values)
+                .eq("id", edit.id)
+                .eq("published", edit.published)
+            : table.insert(values)
+        )
+          .select()
+          .single();
+        if (error) {
+          throw new Error(
+            error.code === "23505"
+              ? "This URL is already in use. Choose another slug."
+              : "Save failed. Check permissions and try again.",
+          );
+        }
+        created.length = 0;
+        load((old) =>
+          edit ? old.map((r) => (r.id === edit.id ? data : r)) : [data, ...old],
+        );
+        dialog.current?.close();
+        filter("All");
+        search("");
+        let warning =
+          oldImage !== data.links.Image ? await cleanup(db, oldImage) : "";
+        for (const url of photos)
+          if (removed.includes(url)) warning += await cleanup(db, url);
+        notify((data.published ? "Published." : "Draft saved.") + warning);
+      } catch (err) {
+        const warnings = await Promise.all(
+          created.map((url) => cleanup(db, url)),
+        );
         throw new Error(
-          (error.code === "23505"
-            ? "This URL is already in use. Choose another slug."
-            : "Save failed. Check permissions and try again.") + warning,
+          (err instanceof Error ? err.message : "Save failed.") +
+            warnings.join(""),
         );
       }
-      load((old) =>
-        edit ? old.map((r) => (r.id === edit.id ? data : r)) : [data, ...old],
-      );
-      dialog.current?.close();
-      filter("All");
-      search("");
-      const warning =
-        oldImage !== data.links.Image ? await cleanup(db, oldImage) : "";
-      notify((data.published ? "Published." : "Draft saved.") + warning);
     });
   }
   function remove(row: Entry) {
@@ -273,7 +328,12 @@ export default function Dashboard({
       if (error)
         throw new Error("Delete failed. Check permissions and try again.");
       load((old) => old.filter((r) => r.id !== row.id));
-      notify("Entry deleted." + (await cleanup(db, deleted?.links?.Image)));
+      const warnings = await Promise.all(
+        [deleted.links.Image, ...eventPhotos(deleted.links)].map((url) =>
+          cleanup(db, url),
+        ),
+      );
+      notify("Entry deleted." + warnings.join(""));
     });
   }
   const subset = rows.filter((r) => r.kind === kind);
@@ -290,7 +350,10 @@ export default function Dashboard({
       <div className="bar">
         <Link href="/" className="logo">
           <i aria-hidden="true" />
-            <span>Prayagraj Tech <br />Community</span>
+          <span>
+            Prayagraj Tech <br />
+            Community
+          </span>
         </Link>
         <small>Content studio</small>
         <Link href="/" target="_blank" rel="noopener">
@@ -356,7 +419,7 @@ export default function Dashboard({
                     notify("");
                   }}
                 >
-                  {s}
+                  {s === "Socials" ? "Social links" : s}
                   <span>
                     {rows.filter((r) => r.kind === s.toLowerCase()).length}
                   </span>
@@ -367,7 +430,9 @@ export default function Dashboard({
                 onClick={() => choose("Submissions")}
               >
                 Submissions
-                {Object.values(updates.changes).some(Boolean) && <span role="status">Updated</span>}
+                {Object.values(updates.changes).some(Boolean) && (
+                  <span role="status">Updated</span>
+                )}
               </button>
             </aside>
             {section === "Submissions" ? (
@@ -384,14 +449,18 @@ export default function Dashboard({
             ) : (
               <div>
                 <div className="bar">
-                  <h2>{section}</h2>
+                  <h2>{social ? "Community social links" : section}</h2>
                   <button
                     className="btn primary"
                     disabled={busy}
                     onClick={() => open()}
                   >
                     <Plus />
-                    New entry
+                    {organiser
+                      ? "Add organiser"
+                      : social
+                        ? "Add social link"
+                        : "New entry"}
                   </button>
                 </div>
                 <div className="bar">
@@ -426,6 +495,7 @@ export default function Dashboard({
                         {r.published ? "Published" : "Draft"} · {r.tag}
                       </small>
                       <h3>{r.name}</h3>
+                      {social && <div>{r.links.Profile}</div>}
                     </div>
                     <button disabled={busy} onClick={() => open(r)}>
                       <Pencil /> Edit
@@ -463,7 +533,11 @@ export default function Dashboard({
                 </button>
               </div>
               <label>
-                {builder ? "Name" : "Title"}
+                {social
+                  ? "Platform name"
+                  : builder || organiser
+                    ? "Name"
+                    : "Title"}
                 <input
                   name="name"
                   defaultValue={edit?.name}
@@ -471,42 +545,72 @@ export default function Dashboard({
                   maxLength={200}
                 />
               </label>
-              <label>
-                URL slug
-                <input
-                  name="slug"
-                  defaultValue={edit?.slug}
-                  placeholder="Generated from title"
-                  pattern="[a-z0-9]+(-[a-z0-9]+)*"
-                  maxLength={200}
-                />
-              </label>
-              <label>
-                Category or skill
-                <input name="tag" defaultValue={edit?.tag} required />
-              </label>
-              <label>
-                Description or article
-                <textarea
-                  name="body"
-                  defaultValue={edit?.body}
-                  rows={5}
-                  required
-                />
-              </label>
-              <label>
-                Date {event && "· 17:00 IST"}
-                <input
-                  name="date"
-                  type="date"
-                  defaultValue={edit?.date ?? ""}
-                  required={event}
-                />
-              </label>
-              <label>
-                Author
-                <input name="author" defaultValue={edit?.author} />
-              </label>
+              {directoryEntry ? (
+                <>
+                  {social && (
+                    <label>
+                      Community profile URL
+                      <input
+                        name="profile"
+                        type="url"
+                        placeholder="https://"
+                        defaultValue={edit?.links.Profile}
+                        required
+                      />
+                    </label>
+                  )}
+                  <label>
+                    Display order (lowest first)
+                    <input
+                      type="number"
+                      min="0"
+                      max="9999"
+                      name="author"
+                      defaultValue={edit?.author || (subset.length + 1) * 10}
+                      required
+                    />
+                  </label>
+                </>
+              ) : (
+                <>
+                  <label>
+                    URL slug
+                    <input
+                      name="slug"
+                      defaultValue={edit?.slug}
+                      placeholder="Generated from title"
+                      pattern="[a-z0-9]+(-[a-z0-9]+)*"
+                      maxLength={200}
+                    />
+                  </label>
+                  <label>
+                    Category or skill
+                    <input name="tag" defaultValue={edit?.tag} required />
+                  </label>
+                  <label>
+                    Description or article
+                    <textarea
+                      name="body"
+                      defaultValue={edit?.body}
+                      rows={5}
+                      required
+                    />
+                  </label>
+                  <label>
+                    Date
+                    <input
+                      name="date"
+                      type="date"
+                      defaultValue={edit?.date ?? ""}
+                      required={event}
+                    />
+                  </label>
+                  <label>
+                    Author
+                    <input name="author" defaultValue={edit?.author} />
+                  </label>
+                </>
+              )}
               {event && (
                 <>
                   <label>
@@ -561,48 +665,91 @@ export default function Dashboard({
                   existing={edit?.links.Image}
                 />
               )}
-              {links.map((pair, i) => (
-                <div key={i} className="linkrow">
-                  {pair.map((v, j) => (
+              {event && (
+                <>
+                  <label className="upload">
+                    Add event photos
                     <input
-                      key={j}
-                      required
-                      type={j ? "url" : "text"}
-                      placeholder={j ? "https://…" : "Link label"}
-                      aria-label={j ? "URL" : "Link label"}
-                      value={v}
-                      onChange={(e) =>
-                        link(
-                          links.map((p, k) =>
-                            k === i
-                              ? p.map((a, b) => (b === j ? e.target.value : a))
-                              : p,
-                          ),
-                        )
-                      }
+                      type="file"
+                      multiple
+                      name="photos"
+                      disabled={busy}
+                      accept="image/jpeg,image/png,image/webp"
                     />
+                    <small>
+                      JPEG, PNG or WebP · Up to 4 MB each. Save to upload.
+                    </small>
+                  </label>
+                  {eventPhotos(edit?.links ?? {}).map((url) => (
+                    <Uploader
+                      key={url}
+                      db={db}
+                      busy={busy}
+                      kind={kind}
+                      photo
+                      existing={url}
+                    />
+                  ))}
+                </>
+              )}
+              {!social && (
+                <>
+                  {organiser && <strong>Profile links</strong>}
+                  {links.map((pair, i) => (
+                    <div key={i} className="linkrow">
+                      {pair.map((v, j) => (
+                        <input
+                          key={j}
+                          required
+                          type={j ? "url" : "text"}
+                          placeholder={j ? "https://…" : "Link label"}
+                          aria-label={j ? "URL" : "Link label"}
+                          value={v}
+                          onChange={(e) =>
+                            link(
+                              links.map((p, k) =>
+                                k === i
+                                  ? p.map((a, b) =>
+                                      b === j ? e.target.value : a,
+                                    )
+                                  : p,
+                              ),
+                            )
+                          }
+                        />
+                      ))}
+                      <button
+                        type="button"
+                        aria-label="Remove link"
+                        onClick={() => link(links.filter((_, k) => i !== k))}
+                      >
+                        <X />
+                      </button>
+                    </div>
                   ))}
                   <button
                     type="button"
-                    aria-label="Remove link"
-                    onClick={() => link(links.filter((_, k) => i !== k))}
+                    onClick={() =>
+                      link([
+                        ...links,
+                        [
+                          links.length
+                            ? ""
+                            : event
+                              ? "Register"
+                              : organiser
+                                ? "X"
+                                : "",
+                          "",
+                        ],
+                      ])
+                    }
                   >
-                    <X />
+                    <Plus />
+                    Add link
                   </button>
-                </div>
-              ))}
-              <button
-                type="button"
-                onClick={() =>
-                  link([
-                    ...links,
-                    [links.length ? "" : event ? "Register" : "", ""],
-                  ])
-                }
-              >
-                <Plus />
-                Add link
-              </button>
+                </>
+              )}
               <label>
                 <input
                   type="checkbox"

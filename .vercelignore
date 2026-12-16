@@ -6,3 +6,6 @@ node_modules
 *.jpg
 verify.cjs
 supabase
+
+!app/sandy.jpg
+!app/sahil.jpg

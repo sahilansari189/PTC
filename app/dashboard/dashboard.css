@@ -57,3 +57,16 @@
     gap: 10px;
   }
 }
+
+.myProfile .profileTop {
+  border-block:1px solid var(--edge);
+  gap:14px;
+  flex-wrap:wrap;
+}
+.myProfile .upload {
+  border-radius:18px;
+  background:linear-gradient(155deg,#9880cf26,transparent 65%),var(--bg);
+}
+.myProfile fieldset {padding:0;border:none}
+.myProfile form :is(input:not([type=checkbox]),textarea) {border-radius:12px}
+.myProfile form :focus-visible {outline:2px solid var(--accent);outline-offset:2px}

@@ -1,4 +1,5 @@
 "use client";
+import PictureCrop from "../picture-crop";
 import { useEffect, useState, useRef } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { mediaLabels, mediaPath, maxBytes } from "../media";
@@ -33,11 +34,13 @@ export default function Uploader({
   db,
   kind,
   existing,
+  photo = false,
   busy,
 }: {
   db: SupabaseClient;
   kind: string;
   existing?: string;
+  photo?: boolean;
   busy: boolean;
 }) {
   const [preview, show] = useState(""),
@@ -73,27 +76,29 @@ export default function Uploader({
   }, [existing, removed, file, db]);
   return (
     <div className="upload">
-      <label>
-        {mediaLabels[kind]}
-        <input
-          ref={input}
-          disabled={busy}
-          type="file"
-          name="media"
-          accept="image/jpeg,image/png,image/webp"
-          onChange={(e) => {
-            const f = e.target.files?.[0];
-            const invalid =
-              f &&
-              (f.size > maxBytes ||
-                !f.size ||
-                !["image/jpeg", "image/png", "image/webp"].includes(f.type));
-            warn(invalid ? "Choose a valid image up to 4 MB." : "");
-            if (invalid) e.target.value = "";
-            pick(invalid ? undefined : f);
-          }}
-        />
-      </label>
+      {!photo && (
+        <label>
+          {mediaLabels[kind]}
+          <input
+            ref={input}
+            disabled={busy}
+            type="file"
+            name="media"
+            accept="image/jpeg,image/png,image/webp"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              const invalid =
+                f &&
+                (f.size > maxBytes ||
+                  !f.size ||
+                  !["image/jpeg", "image/png", "image/webp"].includes(f.type));
+              warn(invalid ? "Choose a valid image up to 4 MB." : "");
+              if (invalid) e.target.value = "";
+              pick(invalid ? undefined : f);
+            }}
+          />
+        </label>
+      )}
       <span>JPEG, PNG or WebP · up to 4 MB</span>
       {error && <div role="alert">{error}</div>}
       {preview && (
@@ -105,6 +110,19 @@ export default function Uploader({
             background:
               "center / contain no-repeat url(" + JSON.stringify(preview) + ")",
           }}
+        />
+      )}
+      {(kind === "builders" || kind === "organisers") && (
+        <PictureCrop
+          onApply={(files) => {
+            const field = input.current;
+            if (field) {
+              field.files = files;
+              field.dispatchEvent(new Event("change", { bubbles: true }));
+            }
+          }}
+          preview={preview}
+          busy={busy}
         />
       )}
       {(existing || file) && (
@@ -125,7 +143,13 @@ export default function Uploader({
               : "Remove image"}
         </button>
       )}
-      {removed && <input type="hidden" name="removeImage" value="yes" />}
+      {removed && (
+        <input
+          type="hidden"
+          name={photo ? "removePhoto" : "removeImage"}
+          value={photo ? existing : "yes"}
+        />
+      )}
     </div>
   );
 }

@@ -24,7 +24,23 @@ export const pages = [
   "privacy",
   "code-of-conduct",
 ];
-export const socials: Record<string, string> = {};
+export function directory(items: Item[], kind: "organisers" | "socials") {
+  return items
+    .filter((item) => item.kind === kind)
+    .sort(
+      (a, b) =>
+        Number(a.author || 0) - Number(b.author || 0) ||
+        a.name.localeCompare(b.name),
+    );
+}
+export function socialUrl(value: string) {
+  return (
+    /^https:\/\//i.test(value) &&
+    URL.canParse(value) &&
+    !new URL(value).username &&
+    !new URL(value).password
+  );
+}
 export const stats: Record<string, number> = {};
 export const titles: Record<string, string> = {
   events: "Get out of the group chat.",

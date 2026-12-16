@@ -1,3 +1,5 @@
+import Image from "next/image";
+import { mediaPath } from "../media";
 import { catalog } from "../database";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -5,7 +7,7 @@ import { ArrowUpRight, CalendarDays, MapPin, ArrowDown } from "lucide-react";
 import River from "../river";
 import { Board } from "../ui";
 import { People, Form } from "../interactive";
-import { hasDetail, pages, titles, forms } from "../data";
+import { directory, socialUrl, hasDetail, pages, titles, forms } from "../data";
 function Mission() {
   return (
     <>
@@ -41,6 +43,58 @@ export default async function Page({
         <Mission />
         <section className="wrap">
           <h2>Organizing team</h2>
+          <ul className="organisers">
+            {directory(items, "organisers").map(({ name, path, links }) => (
+              <li key={path}>
+                {mediaPath.test(links.Image) ? (
+                  <Image
+                    unoptimized
+                    src={links.Image}
+                    alt=""
+                    width={120}
+                    height={120}
+                  />
+                ) : (
+                  <span className="initials" aria-hidden="true">
+                    {name
+                      .split(/\s+/)
+                      .slice(0, 2)
+                      .map((n) => n[0])
+                      .join("")}
+                  </span>
+                )}
+                <div>
+                  <strong>{name}</strong>
+                  <div className="teamProfiles">
+                    {Object.entries(links)
+                      .filter(
+                        ([label, url]) => label !== "Image" && socialUrl(url),
+                      )
+                      .map(([label, url]) => {
+                        const profile = new URL(url);
+                        const handle =
+                          label === "X" &&
+                          /^(www\.)?(x|twitter)\.com$/.test(profile.hostname)
+                            ? profile.pathname.split("/")[1]
+                            : "";
+                        return (
+                          <a
+                            key={label}
+                            href={url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            {label}
+                            {handle && " · @" + handle}{" "}
+                            <ArrowUpRight size={16} aria-hidden="true" />
+                          </a>
+                        );
+                      })}
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ul>
           <Link href="/volunteer">Help organize the next meetup ↗</Link>
         </section>
       </>
@@ -50,7 +104,11 @@ export default async function Page({
       <section className="wrap">
         <h2>Code of conduct</h2>
         <p>
-          Respect people of every background and experience level. Ask before photographing others. Harassment, discrimination and sharing private information without permission are prohibited. Report concerns to event organizers. Organizers may remove participants for unsafe behavior.
+          Respect people of every background and experience level. Ask before
+          photographing others. Harassment, discrimination and sharing private
+          information without permission are prohibited. Report concerns to
+          event organizers. Organizers may remove participants for unsafe
+          behavior.
         </p>
       </section>
     );
@@ -66,12 +124,22 @@ export default async function Page({
               <b>●</b> COMMUNITY ONLINE <em>— PRAYAGRAJ, INDIA</em>
             </small>
             <h1>
-              WHERE <svg aria-hidden="true" viewBox="0 0 100 50">{[8,23,38].map(y=><path key={y} d={`M1 ${y} C32 ${y-22} 58 ${y+22} 99 ${y}`} fill="none" stroke="currentColor" strokeWidth="5"/>)}</svg>
+              WHERE{" "}
+              <svg aria-hidden="true" viewBox="0 0 100 50">
+                {[8, 23, 38].map((y) => (
+                  <path
+                    key={y}
+                    d={`M1 ${y} C32 ${y - 22} 58 ${y + 22} 99 ${y}`}
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="5"
+                  />
+                ))}
+              </svg>
               <br />
               PRAYAGRAJ
               <br />
               <span>BUILDS.</span>
-
             </h1>
             <p>
               A home for developers, designers, founders and curious minds who
@@ -160,4 +228,3 @@ export default async function Page({
     </>
   );
 }
-
