@@ -139,3 +139,7 @@
   .siteBar .barFrame { padding-left:6px; padding-right:3px; }
   .barActions > .memberTrigger {font-size:12px; padding:0 3px}
 }
+
+.siteBar :is(a,button) {
+  transition-property:color, background-color, border-color, box-shadow;
+}

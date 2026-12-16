@@ -74,7 +74,12 @@ export async function generateMetadata({
     ? (await catalog()).items.find((x) => hasDetail(x) && x.path === "/" + path)
     : undefined;
   const values = detail
-    ? [detail.name, detail.body.slice(0, 155)]
+    ? [
+        detail.kind === "events"
+          ? detail.name + " (" + detail.date + ")"
+          : detail.name,
+        detail.body.slice(0, 155),
+      ]
     : descriptions[path];
   if (!values) return { robots: { index: false } };
   return {
