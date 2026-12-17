@@ -43,10 +43,11 @@
 .homePage .missionBlock p::before {
   content:"";
   display:block;
-  width:72px;
-  height:23px;
-  margin-bottom:18px;
-  background:repeating-radial-gradient(ellipse at 50% 100%,transparent 0 5px,var(--accent) 6px 7px,transparent 8px 10px);
+  width:100px;
+  height:44px;
+  margin-bottom:16px;
+  background:var(--accent);
+  mask:url("/mission-flight.svg") left center / contain no-repeat;
 }
 .homePage .peopleBlock {
   grid-template-rows: 1fr 1fr;
@@ -207,7 +208,7 @@
 }
 @media(max-width:800px){
   .homePage .missionBlock,.homePage .peopleBlock,.homePage .listing,.homePage .join .wrap,.homeFooter {display:block}
-  .homePage .missionBlock p::before {display:none}
+  .homePage .missionBlock p::before {width:78px;height:35px;margin-bottom:12px}
   .homePage .missionBlock p,.homePage .peopleBlock h2 {margin-top:24px}
   .homePage .shifts h3 {font-size:clamp(17px,4.7vw,25px)}
   .homePage .listing > div {margin-top:24px}

@@ -2,15 +2,17 @@
 /* Native cursor hotspots stay aligned even during fast scrolling. */
 @media (hover: hover) and (pointer: fine) and (forced-colors: none) {
   .communitySite {
-    --arrow: url("/arrow-dark.svg") 3 2, auto;
-    --target: url("/focus-dark.svg") 16 16, pointer;
+    --arrow: url("/arrow-dark.svg") 2 2, auto;
+    --target: url("/focus-dark.svg") 10 10, pointer;
     cursor: var(--arrow);
   }
   .communitySite.light {
-    --arrow: url("/arrow-light.svg") 3 2, auto;
-    --target: url("/focus-light.svg") 16 16, pointer;
+    --arrow: url("/arrow-light.svg") 2 2, auto;
+    --target: url("/focus-light.svg") 10 10, pointer;
   }
-  .communitySite :is(a[href], button:enabled, summary, [role="button"], input[type="checkbox"]) {
+  .communitySite :is(a[href], button:enabled, summary, [role="button"], input[type="checkbox"], select:enabled, input[type="file"]:enabled, label:has(input[type="checkbox"]:enabled)),
+  .communitySite input[type="file"]:enabled::file-selector-button,
+  .communitySite :is(p, h1, h2, h3, li):active {
     cursor: var(--target);
   }
   .communitySite :is(input,textarea,[contenteditable="true"]):not([type="checkbox"],[type="file"],[type="range"]) {
