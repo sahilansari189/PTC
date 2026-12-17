@@ -1,4 +1,5 @@
 "use client";
+import { DeskHeader, DeskEmpty, type Desk } from "./desk";
 import BrandIcon from "./brand";
 import { galleryItems } from "./gallery";
 import Image from "next/image";
@@ -234,6 +235,12 @@ function read(key: string): string[] {
 export function Board({ kind, item }: { kind: string; item?: Item }) {
   const items = useContext(Catalog);
   const home = usePathname() === "/";
+  const desk =
+    !home &&
+    !item &&
+    ["blog", "recaps", "ship-log", "challenges"].includes(kind)
+      ? (kind as Desk)
+      : null;
   const homeEvents = home && kind === "events";
   const homeGallery = home && kind === "gallery";
   const [now] = useState(() => Date.now());
@@ -358,7 +365,7 @@ export function Board({ kind, item }: { kind: string; item?: Item }) {
           />
         </div>
       );
-    if (events) return null;
+    if (events || x.kind === "blog" || desk) return null;
     return (
       <div className={"poster p" + (x.index % 4)}>
         <strong>
@@ -372,237 +379,259 @@ export function Board({ kind, item }: { kind: string; item?: Item }) {
   }
   return (
     <section
-      className="wrap listing"
+      className={desk ? "wrap listing deskPage" : "wrap listing"}
       data-board={kind}
       data-detail={item ? "true" : undefined}
     >
-      <small>
-        {"//"} {kind.replaceAll("-", " ")}
-      </small>
-      <h2>{item?.name || titles[kind]}</h2>
+      {desk ? (
+        <DeskHeader kind={desk} />
+      ) : (
+        <>
+          <small>
+            {"//"} {kind.replaceAll("-", " ")}
+          </small>
+          <h2>{item?.name || titles[kind]}</h2>
+        </>
+      )}
       {events && <p>Meet the people behind the usernames.</p>}
-      <div className={feed ? "feed" : ""}>
-        {!item && !homeGallery && (!collection || pool.length > 0) && (
-          <details open>
-            <summary>Filters</summary>
-            <input
-              aria-label={"Search " + kind}
-              placeholder={"Search " + kind}
-              value={q}
-              onChange={(e) => set(e.target.value)}
-            />
-            {tabs.map((t) => (
-              <button
-                key={t}
-                aria-pressed={t === filter}
-                onClick={() => choose(t)}
-              >
-                {t}
-              </button>
-            ))}
-          </details>
-        )}
-        <div className={"cards " + (gallery ? "photos" : "")}>
-          {!list.length && (
-            <p>
-              {q.trim()
-                ? "No matches. Try another search."
-                : filter === "Bookmarks"
-                  ? "No bookmarks yet."
-                  : filter === "Past Events"
-                    ? "No past events yet."
-                    : filter !== "All" && filter !== "Latest"
-                      ? "No matching entries."
-                      : feed
-                        ? "No community posts yet."
-                        : (collection?.empty ??
-                          emptyMessages[kind as keyof typeof emptyMessages])}
-            </p>
+      {desk && !pool.length ? (
+        <DeskEmpty kind={desk} />
+      ) : (
+        <div className={feed ? "feed" : ""}>
+          {!item && !homeGallery && (!collection || pool.length > 0) && (
+            <details open>
+              <summary>Filters</summary>
+              <input
+                aria-label={"Search " + kind}
+                placeholder={"Search " + kind}
+                value={q}
+                onChange={(e) => set(e.target.value)}
+              />
+              {tabs.map((t) => (
+                <button
+                  key={t}
+                  aria-pressed={t === filter}
+                  onClick={() => choose(t)}
+                >
+                  {t}
+                </button>
+              ))}
+            </details>
           )}
-          {(homeEvents ? list.slice(0, 3) : list).map((x) => {
-            const photos = events ? eventPhotos(x.links) : [],
-              past = events && Date.parse(x.date + "T19:00:00+05:30") < now,
-              id = x.path,
-              d = x.date.replaceAll("-", ""),
-              member = x.kind === "builders",
-              post = x.kind === "blog",
-              project = x.kind === "projects";
-            return (
-              <article
-                key={id}
-                className={
-                  item || (x.featured && (events || member)) ? "wide" : ""
-                }
-              >
-                {gallery ? (
-                  <button
-                    onClick={() => {
-                      index(list.indexOf(x));
-                      box.current?.showModal();
-                    }}
-                  >
-                    {poster(x)}
-                  </button>
-                ) : (
-                  poster(x)
-                )}
-                {homeGallery ? null : gallery ? (
-                  x.tag === "Events" ? (
-                    <Link href={x.path.split("#")[0]}>{x.name} ↗</Link>
-                  ) : (
-                    x.body && <p>{x.body}</p>
-                  )
-                ) : (
-                  <>
-                    <small>
-                      {x.featured && member
-                        ? "Builder of the month · "
-                        : x.featured && events
-                          ? "Featured · "
-                          : ""}
-                      {past && "Past event · "}
-                      {x.tag}
-                    </small>
-                    <h3>
-                      {hasDetail(x) ? (
-                        <Link href={id}>{x.name} ↗</Link>
-                      ) : (
-                        x.name
-                      )}
-                    </h3>
-                    {(project || post) && (
-                      <div>
-                        {[x.author, x.date].filter(Boolean).join(" · ")}
-                      </div>
-                    )}
-                    <p>{post && !item ? x.body.split(".")[0] + "." : x.body}</p>
-                  </>
-                )}
-                {member && x.open && <small>Open to collaboration</small>}
-                {project && x.open && <small>Looking for contributors</small>}
-                {events && (
-                  <>
-                    <p>
-                      {x.date} · {past ? "" : "17:00 IST · "}{" "}
-                      {x.online ? "Online" : x.venue || "Offline"}
-                    </p>
-                    {x.author && <p>Hosted by {x.author}</p>}
-                    {item && photos.length > 0 && (
-                      <div className="eventAlbum">
-                        {photos.map((url, i) => (
-                          <a
-                            href={url}
-                            key={url}
-                            aria-label={x.name + " photo " + (i + 1)}
-                            style={{ position: "relative", overflow: "hidden" }}
-                          >
-                            <Image
-                              unoptimized
-                              fill
-                              loading="lazy"
-                              src={url}
-                              alt=""
-                              style={{ objectFit: "cover" }}
-                            />
-                          </a>
-                        ))}
-                      </div>
-                    )}
-                    {!past && (
-                      <>
-                        {x.links.Register ? null : (
-                          <button disabled>Register · unavailable</button>
-                        )}{" "}
-                        <a
-                          aria-label="Add to calendar"
-                          download="Prayagraj Tech Community.ics"
-                          href={
-                            "data:text/calendar;charset=utf-8," +
-                            encodeURIComponent(
-                              [
-                                "BEGIN:VCALENDAR",
-                                "VERSION:2.0",
-                                "PRODID:-//Prayagraj Tech Community//EN",
-                                "BEGIN:VEVENT",
-                                "UID:" + id + "@ptc",
-                                "DTSTAMP:" + d + "T100000Z",
-                                "DTSTART:" + d + "T113000Z",
-                                "DTEND:" + d + "T133000Z",
-                                "SUMMARY:" + x.name,
-                                "END:VEVENT",
-                                "END:VCALENDAR",
-                                "",
-                              ].join("\r\n"),
-                            )
-                          }
-                        >
-                          <CalendarPlus />
-                        </a>
-                      </>
-                    )}
-                  </>
-                )}
-                {Object.entries(x.links)
-                  .filter(
-                    ([n, v]) =>
-                      n !== "Image" &&
-                      !photos.includes(v) &&
-                      !(past && n === "Register"),
-                  )
-                  .map(([n, url]) => (
-                    <a
-                      key={n}
-                      className={member ? "profileLink" : undefined}
-                      href={url}
-                    >
-                      {n === "Email" && url.startsWith("mailto:")
-                        ? url.slice(7)
-                        : n}{" "}
-                      ↗{" "}
-                    </a>
-                  ))}
-                {!gallery && !member && (
-                  <div className="flex gap-4 mt-4">
-                    {(post || project) && (
-                      <button
-                        aria-label="Upvote"
-                        aria-pressed={votes.includes(id)}
-                        onClick={() => flip("votes", id)}
-                      >
-                        <ArrowBigUp />
-                        {count(x)}
-                      </button>
-                    )}
-                    {post && (
-                      <button
-                        aria-label="Comments"
-                        onClick={() => {
-                          index(list.indexOf(x));
-                          box.current?.showModal();
-                        }}
-                      >
-                        <MessageCircle />0
-                      </button>
-                    )}
+          <div className={"cards " + (gallery ? "photos" : "")}>
+            {!list.length && (
+              <p>
+                {q.trim()
+                  ? "No matches. Try another search."
+                  : filter === "Bookmarks"
+                    ? "No bookmarks yet."
+                    : filter === "Past Events"
+                      ? "No past events yet."
+                      : filter !== "All" && filter !== "Latest"
+                        ? "No matching entries."
+                        : feed
+                          ? "No community posts yet."
+                          : (collection?.empty ??
+                            emptyMessages[kind as keyof typeof emptyMessages])}
+              </p>
+            )}
+            {(homeEvents ? list.slice(0, 3) : list).map((x) => {
+              const photos = events ? eventPhotos(x.links) : [],
+                past = events && Date.parse(x.date + "T19:00:00+05:30") < now,
+                id = x.path,
+                d = x.date.replaceAll("-", ""),
+                member = x.kind === "builders",
+                post = x.kind === "blog",
+                project = x.kind === "projects";
+              return (
+                <article
+                  key={id}
+                  className={
+                    item || (x.featured && (events || member)) ? "wide" : ""
+                  }
+                >
+                  {gallery ? (
                     <button
-                      aria-label="Bookmark"
-                      aria-pressed={marks.includes(id)}
-                      onClick={() => flip("marks", id)}
+                      onClick={() => {
+                        index(list.indexOf(x));
+                        box.current?.showModal();
+                      }}
                     >
-                      <Bookmark />
+                      {poster(x)}
                     </button>
-                    {hasDetail(x) && (
-                      <button aria-label="Share" onClick={() => share(x)}>
-                        <Share2 />
+                  ) : (
+                    poster(x)
+                  )}
+                  {homeGallery ? null : gallery ? (
+                    x.tag === "Events" ? (
+                      <Link href={x.path.split("#")[0]}>{x.name} ↗</Link>
+                    ) : (
+                      x.body && <p>{x.body}</p>
+                    )
+                  ) : (
+                    <>
+                      <small>
+                        {x.featured && member
+                          ? "Builder of the month · "
+                          : x.featured && events
+                            ? "Featured · "
+                            : ""}
+                        {past && "Past event · "}
+                        {x.tag}
+                      </small>
+                      {!(item && post) && (
+                        <h3>
+                          {hasDetail(x) ? (
+                            <Link href={id}>{x.name} ↗</Link>
+                          ) : (
+                            x.name
+                          )}
+                        </h3>
+                      )}
+                      {(project || post) && (
+                        <div>
+                          {[x.author, x.date].filter(Boolean).join(" · ")}
+                        </div>
+                      )}
+                      <p className={post ? "articleText" : undefined}>
+                        {post &&
+                        !item &&
+                        kind !== "ship-log" &&
+                        x.body.length > 200
+                          ? x.body.slice(0, 200) + "…"
+                          : x.body}
+                      </p>
+                    </>
+                  )}
+                  {member && x.open && <small>Open to collaboration</small>}
+                  {project && x.open && <small>Looking for contributors</small>}
+                  {events && (
+                    <>
+                      <p>
+                        {x.date} · {past ? "" : "17:00 IST · "}{" "}
+                        {x.online ? "Online" : x.venue || "Offline"}
+                      </p>
+                      {x.author && <p>Hosted by {x.author}</p>}
+                      {item && photos.length > 0 && (
+                        <div className="eventAlbum">
+                          {photos.map((url, i) => (
+                            <a
+                              href={url}
+                              key={url}
+                              aria-label={x.name + " photo " + (i + 1)}
+                              style={{
+                                position: "relative",
+                                overflow: "hidden",
+                              }}
+                            >
+                              <Image
+                                unoptimized
+                                fill
+                                loading="lazy"
+                                src={url}
+                                alt=""
+                                style={{ objectFit: "cover" }}
+                              />
+                            </a>
+                          ))}
+                        </div>
+                      )}
+                      {!past && (
+                        <>
+                          {x.links.Register ? null : (
+                            <button disabled>Register · unavailable</button>
+                          )}{" "}
+                          <a
+                            aria-label="Add to calendar"
+                            download="Prayagraj Tech Community.ics"
+                            href={
+                              "data:text/calendar;charset=utf-8," +
+                              encodeURIComponent(
+                                [
+                                  "BEGIN:VCALENDAR",
+                                  "VERSION:2.0",
+                                  "PRODID:-//Prayagraj Tech Community//EN",
+                                  "BEGIN:VEVENT",
+                                  "UID:" + id + "@ptc",
+                                  "DTSTAMP:" + d + "T100000Z",
+                                  "DTSTART:" + d + "T113000Z",
+                                  "DTEND:" + d + "T133000Z",
+                                  "SUMMARY:" + x.name,
+                                  "END:VEVENT",
+                                  "END:VCALENDAR",
+                                  "",
+                                ].join("\r\n"),
+                              )
+                            }
+                          >
+                            <CalendarPlus />
+                          </a>
+                        </>
+                      )}
+                    </>
+                  )}
+                  {Object.entries(x.links)
+                    .filter(
+                      ([n, v]) =>
+                        n !== "Image" &&
+                        !photos.includes(v) &&
+                        !(past && n === "Register"),
+                    )
+                    .map(([n, url]) => (
+                      <a
+                        key={n}
+                        className={member ? "profileLink" : undefined}
+                        href={url}
+                      >
+                        {n === "Email" && url.startsWith("mailto:")
+                          ? url.slice(7)
+                          : n}{" "}
+                        ↗{" "}
+                      </a>
+                    ))}
+                  {!gallery && !member && (
+                    <div className="flex gap-4 mt-4">
+                      {(post || project) && (
+                        <button
+                          aria-label="Upvote"
+                          aria-pressed={votes.includes(id)}
+                          onClick={() => flip("votes", id)}
+                        >
+                          <ArrowBigUp />
+                          {count(x)}
+                        </button>
+                      )}
+                      {post && (
+                        <button
+                          aria-label="Comments"
+                          onClick={() => {
+                            index(list.indexOf(x));
+                            box.current?.showModal();
+                          }}
+                        >
+                          <MessageCircle />0
+                        </button>
+                      )}
+                      <button
+                        aria-label="Bookmark"
+                        aria-pressed={marks.includes(id)}
+                        onClick={() => flip("marks", id)}
+                      >
+                        <Bookmark />
                       </button>
-                    )}
-                  </div>
-                )}
-              </article>
-            );
-          })}
+                      {hasDetail(x) && (
+                        <button aria-label="Share" onClick={() => share(x)}>
+                          <Share2 />
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </article>
+              );
+            })}
+          </div>
         </div>
-      </div>
+      )}
       {homeGallery && list.length > 0 && (
         <Link className="btn mt-6" href="/gallery">
           See more <ArrowUpRight aria-hidden="true" size={18} />

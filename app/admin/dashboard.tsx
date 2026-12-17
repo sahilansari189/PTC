@@ -2,6 +2,7 @@
 import BrandIcon from "../brand";
 import { socialUrl } from "../data";
 import GalleryPicker from "./gallery-picker";
+import ArticleReview from "./article-review";
 import Inbox, { useInboxUpdates } from "./inbox";
 import Uploader, { cleanup, mediaRequest } from "./uploader";
 import { eventPhotos, photoKey, mediaLabels, mediaPath } from "../media";
@@ -495,6 +496,12 @@ export default function Dashboard({
                 </button>
               ))}
               <button
+                aria-pressed={section === "Article review"}
+                onClick={() => choose("Article review")}
+              >
+                Article review
+              </button>
+              <button
                 aria-pressed={section === "Submissions"}
                 onClick={() => choose("Submissions")}
               >
@@ -504,7 +511,17 @@ export default function Dashboard({
                 )}
               </button>
             </aside>
-            {section === "Submissions" ? (
+            {section === "Article review" ? (
+              <ArticleReview
+                db={db}
+                publish={(entry) =>
+                  load((old) => [
+                    entry,
+                    ...old.filter((x) => x.id !== entry.id),
+                  ])
+                }
+              />
+            ) : section === "Submissions" ? (
               <Inbox
                 db={db}
                 updates={updates}

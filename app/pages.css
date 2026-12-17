@@ -187,3 +187,29 @@ dialog.pictureCrop .cropActions .btn {background:var(--lime);color:#111;padding:
   .homePage .listing input,.homePage .join form input:not([type="checkbox"]),dialog.memberWindow input,.myProfile form input:not([type="checkbox"]) {font-size:16px}
   .homePage .listing article h3,.homePage .listing .profileLink {overflow-wrap:anywhere}
 }
+
+.innerPage .listing.deskPage {background:none;max-width:1440px}
+.innerPage .deskPage > .deskIntro {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5%;margin:0;align-items:center}
+.deskIntro small {display:flex;align-items:center;gap:10px;font:13px var(--mono)}
+.deskIntro h1 {font-size:clamp(50px,6.25vw,104px);letter-spacing:-.062em;line-height:1.03;margin:18px 0;text-wrap:balance}
+.deskIntro p,.deskEmpty p {font-size:clamp(16px,1.28vw,20px);color:var(--muted);line-height:1.65;margin:0;max-width:65ch}
+.deskIntro aside {display:flex;align-items:start;gap:26px}
+.deskIntro aside a {position:relative;border:1px solid var(--edge);border-radius:20px;padding:18px 22px;background:var(--surface);font-weight:500;line-height:1.5}
+.deskIntro aside a:hover {border-color:var(--accent);color:var(--fg)}
+.deskIntro aside strong {display:block;color:var(--accent)}
+.deskIntro aside a:after {content:"";position:absolute;width:11px;height:11px;top:44%;left:calc(100% + 9px);border:1px solid var(--accent);border-radius:50%;box-shadow:14px 6px 0 -3px var(--accent)}
+.builderSketch {color:var(--accent);display:block;width:126px;height:auto}
+.deskIntro .builderSketch {margin-top:36px}
+.innerPage .deskPage > .deskEmpty {display:flex;flex-direction:column;align-items:center;text-align:center;padding:clamp(40px,5vw,82px) 24px;background:var(--surface);border:1px solid var(--edge);border-radius:26px}
+.innerPage .deskEmpty h2 {font-size:clamp(30px,3vw,52px);margin:20px 0 14px}
+.innerPage .deskEmpty .btn {margin-top:26px;border-radius:30px;padding:16px 24px}
+.articleText {white-space:pre-wrap;overflow-wrap:anywhere}
+.innerPage .listing[data-board="blog"][data-detail] article {max-width:960px;margin:auto;width:100%}
+@media(max-width:960px){
+  .innerPage .deskPage > .deskIntro {display:block}
+  .deskIntro aside {margin-top:24px;align-items:center}
+  .deskIntro .builderSketch {margin:0;width:78px;flex:none}
+  .deskIntro aside a {font-size:14px;padding:12px 16px}
+  .deskIntro h1 {font-size:clamp(37px,10vw,72px)}
+}
+@media(max-width:380px){.deskIntro aside .builderSketch,.deskIntro aside a:after {display:none}}

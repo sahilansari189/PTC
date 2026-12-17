@@ -9,6 +9,10 @@ export const metadata = {
 
 const sections = [
   [
+    "Community writing",
+    "We store your submitted writing, public byline and account identifier for moderation. Content administrators can review submissions. Approved posts show your byline, text and submission date. Avoid including private information in your writing.",
+  ],
+  [
     "Website analytics",
     "We use Vercel Web Analytics to see which pages people visit and how often. We remove query strings and fragments from page addresses before sending pageviews.",
   ],

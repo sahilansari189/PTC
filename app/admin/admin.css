@@ -183,3 +183,9 @@
 .studio .galleryPreviews {display:grid;grid-template-columns:repeat(auto-fill,minmax(82px,1fr));gap:10px;max-height:36vh;overflow:auto}
 .galleryPreviews > div,.studio .galleryThumb {aspect-ratio:1;background:center/cover;border-radius:12px}
 .studio .galleryThumb {display:block;width:76px;flex:none}
+
+.studio .articleReview {min-width:0}
+.studio .articleReview details {display:block;overflow-wrap:anywhere}
+.studio .articleReview summary {cursor:pointer;line-height:1.6}
+.studio .articleReview h3 {margin:10px 0 0}
+.studio .articleReview p {max-width:78ch;line-height:1.7}

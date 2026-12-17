@@ -1,6 +1,7 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
-import { useRouter } from "next/navigation";
+import Writing from "./writing";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { ArrowUpRight, Save } from "lucide-react";
 import { memberClient, type Config } from "../member-client";
@@ -32,6 +33,8 @@ const statuses: Record<string, string> = {
     "Your profile request was declined. Contact an organizer for details.",
 };
 export default function Dashboard({ config }: { config?: Config }) {
+  const write = useSearchParams().get("write");
+  const router = useRouter();
   const [db] = useState(() => memberClient(config)),
     [email, identify] = useState<string | null>(null);
   useEffect(() => {
@@ -41,17 +44,43 @@ export default function Dashboard({ config }: { config?: Config }) {
     );
     return () => data.subscription.unsubscribe();
   }, [db]);
+  useEffect(() => {
+    if (!email) return;
+    try {
+      const intent = sessionStorage.getItem("ptc-writing");
+      sessionStorage.removeItem("ptc-writing");
+      if (!write && intent && ["article", "ship-log", "recap"].includes(intent))
+        router.replace("/dashboard?write=" + intent);
+    } catch {
+      /* Storage may be disabled. */
+    }
+  }, [email, router, write]);
   return (
     <section className="wrap myProfile">
       <small>{"// Member dashboard"}</small>
-      <h2>My builder profile</h2>
+      <div className="writingTabs">
+        <Link aria-current={!write ? "page" : undefined} href="/dashboard">
+          My profile
+        </Link>
+        <Link
+          aria-current={write ? "page" : undefined}
+          href="/dashboard?write=article"
+        >
+          My writing
+        </Link>
+      </div>
+      {!write && <h2>My builder profile</h2>}
       {!config ? (
         <p>Member login is unavailable.</p>
       ) : email === null ? (
         <p>Checking your session…</p>
       ) : !email || !db ? (
         <>
-          <p>Sign in with the verified email you used to join the community.</p>
+          <p>
+            {write
+              ? "Sign in to submit your writing for review."
+              : "Sign in with the verified email you used to join the community."}
+          </p>
           <button
             className="btn primary"
             onClick={() => window.dispatchEvent(new Event("ptc-login"))}
@@ -59,6 +88,18 @@ export default function Dashboard({ config }: { config?: Config }) {
             Log in
           </button>
         </>
+      ) : write ? (
+        <Writing
+          key={email + write}
+          db={db}
+          initial={
+            write === "ship-log"
+              ? "Ship log"
+              : write === "recap"
+                ? "Recap"
+                : "Article"
+          }
+        />
       ) : (
         <Editor key={email} db={db} email={email} />
       )}
@@ -91,7 +132,8 @@ function Editor({ db, email }: { db: SupabaseClient; email: string }) {
   const checkAccess = useRef(() => {});
   useEffect(() => {
     let active = true;
-    let reading = false, queued = false;
+    let reading = false,
+      queued = false;
     let status = "";
     let topic = "";
     let channel: ReturnType<typeof db.channel> | undefined;
@@ -121,7 +163,8 @@ function Editor({ db, email }: { db: SupabaseClient; email: string }) {
         if (next.topic && next.topic !== topic) {
           if (channel) void db.removeChannel(channel);
           topic = next.topic;
-          channel = db.channel(topic)
+          channel = db
+            .channel(topic)
             .on("broadcast", { event: "changed" }, () => void sync())
             .subscribe((state) => {
               if (!active) return;
@@ -131,17 +174,23 @@ function Editor({ db, email }: { db: SupabaseClient; email: string }) {
         }
       } catch (e) {
         retry = true;
-        if (active && !status) tell(e instanceof Error ? e.message : "Retrying…");
+        if (active && !status)
+          tell(e instanceof Error ? e.message : "Retrying…");
       } finally {
         reading = false;
         if (active) {
-          timer = setTimeout(sync, queued ? 0 : retry || !connected ? 5000 : 45000);
+          timer = setTimeout(
+            sync,
+            queued ? 0 : retry || !connected ? 5000 : 45000,
+          );
           queued = false;
         }
       }
     }
     checkAccess.current = sync;
-    const resume = () => { if (!document.hidden) void sync(); };
+    const resume = () => {
+      if (!document.hidden) void sync();
+    };
     document.addEventListener("visibilitychange", resume);
     window.addEventListener("online", resume);
     window.addEventListener("pageshow", resume);

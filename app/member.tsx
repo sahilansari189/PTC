@@ -39,6 +39,18 @@ export default function Member({
         notify("Google sign-in is not enabled yet. Please use email below.");
         return;
       }
+      const intent = new URLSearchParams(location.search).get("write");
+      try {
+        if (
+          path === "/dashboard" &&
+          intent &&
+          ["article", "ship-log", "recap"].includes(intent)
+        )
+          sessionStorage.setItem("ptc-writing", intent);
+        else sessionStorage.removeItem("ptc-writing");
+      } catch {
+        /* The dashboard also exposes the writing tab directly. */
+      }
       const { error } = await db.auth.signInWithOAuth({
         provider: "google",
         options: {
