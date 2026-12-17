@@ -212,4 +212,16 @@ dialog.pictureCrop .cropActions .btn {background:var(--lime);color:#111;padding:
   .deskIntro aside a {font-size:14px;padding:12px 16px}
   .deskIntro h1 {font-size:clamp(37px,10vw,72px)}
 }
-@media(max-width:380px){.deskIntro aside .builderSketch,.deskIntro aside a:after {display:none}}
+.boardIntro h1 {font-size:clamp(36px,4.6vw,78px);overflow-wrap:anywhere}
+.deskIntro aside a {border-color:var(--accent)}
+.deskIntro aside a:is(:hover,:focus-visible) strong {text-decoration:underline;text-underline-offset:4px}
+@media(prefers-reduced-motion:no-preference){
+  .deskIntro .builderSketch {transition:transform .25s ease-out}
+  .deskIntro aside a:is(:hover,:focus-visible) + .builderSketch {transform:translateY(-5px) rotate(4deg)}
+}
+@media(max-width:420px){
+  .deskIntro aside {gap:21px}
+  .deskIntro aside .builderSketch {width:18vw}
+  .deskIntro aside a {padding:11px 12px;font-size:13px}
+  .deskIntro aside a:after {left:calc(100% + 5px);width:8px;height:8px;box-shadow:10px 5px 0 -2px var(--accent)}
+}

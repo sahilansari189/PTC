@@ -1,5 +1,5 @@
 "use client";
-import { DeskHeader, DeskEmpty, type Desk } from "./desk";
+import { BoardHeader, hasPrompt, DeskHeader, DeskEmpty, type Desk } from "./desk";
 import BrandIcon from "./brand";
 import { galleryItems } from "./gallery";
 import Image from "next/image";
@@ -242,6 +242,7 @@ export function Board({ kind, item }: { kind: string; item?: Item }) {
       ? (kind as Desk)
       : null;
   const homeEvents = home && kind === "events";
+  const prompt = !home && !item && hasPrompt(kind) ? kind : null;
   const homeGallery = home && kind === "gallery";
   const [now] = useState(() => Date.now());
   const feed = kind === "explore",
@@ -379,12 +380,14 @@ export function Board({ kind, item }: { kind: string; item?: Item }) {
   }
   return (
     <section
-      className={desk ? "wrap listing deskPage" : "wrap listing"}
+      className={desk || prompt ? "wrap listing deskPage" : "wrap listing"}
       data-board={kind}
       data-detail={item ? "true" : undefined}
     >
       {desk ? (
         <DeskHeader kind={desk} />
+      ) : prompt ? (
+        <BoardHeader kind={prompt} />
       ) : (
         <>
           <small>
@@ -393,7 +396,7 @@ export function Board({ kind, item }: { kind: string; item?: Item }) {
           <h2>{item?.name || titles[kind]}</h2>
         </>
       )}
-      {events && <p>Meet the people behind the usernames.</p>}
+      {events && !prompt && <p>Meet the people behind the usernames.</p>}
       {desk && !pool.length ? (
         <DeskEmpty kind={desk} />
       ) : (

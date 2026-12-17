@@ -1,5 +1,65 @@
 import Link from "next/link";
 import { MoveUpRight, Plus } from "lucide-react";
+import { titles } from "./data";
+
+const prompts = {
+  events: ["Been to a meetup?", "Browse the photos", "/gallery", "camera"],
+  gallery: ["Recognise a moment?", "Explore the events", "/events", "camera"],
+  projects: ["Built something today?", "Log it from your dashboard", "/dashboard?write=ship-log", "rocket"],
+  builders: ["Building in Prayagraj?", "Join the community", "/join", "plane"],
+  opportunities: ["Looking for teammates?", "Meet the builders", "/builders", "plane"],
+  explore: ["Learned something new?", "Write an article", "/dashboard?write=article", "desk"],
+} as const;
+
+export function hasPrompt(kind: string): kind is keyof typeof prompts {
+  return Object.hasOwn(prompts, kind);
+}
+
+function Doodle({ art }: { art: (typeof prompts)[keyof typeof prompts][3] }) {
+  if (art === "desk") return <Sketch desk />;
+  return (
+    <svg className="builderSketch" viewBox="0 0 142 146" aria-hidden="true"
+      fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round">
+      {art === "camera" ? (
+        <g transform="rotate(-10 70 80)">
+          <path d="M19 60Q18 52 27 52L47 51L54 38L84 39L91 52L115 53Q124 53 123 64L121 108Q121 116 111 116L28 115Q19 115 19 107ZM28 52V45H40V51M20 68L49 68M91 68H122"/>
+          <circle cx="70" cy="84" r="26"/><circle cx="70" cy="84" r="18"/>
+          <path d="M59 83Q60 75 68 73M103 60H111M69 25V13M55 28L47 17M84 28L93 18M28 124Q62 129 98 125"/>
+        </g>
+      ) : art === "rocket" ? (
+        <g transform="rotate(36 71 72)">
+          <path d="M52 96Q39 46 71 9Q102 42 90 96ZM53 38Q71 44 89 38M49 68Q27 82 32 111L52 95M93 68Q116 83 110 111L90 95M58 97L56 104H86L83 97"/>
+          <circle cx="71" cy="62" r="11"/>
+          <path d="M62 111Q63 124 71 136Q81 119 80 111Q71 115 62 111" fill="currentColor"/>
+          <path d="M21 75V61M14 68H28M111 29V45M103 37H119M42 120V131M99 119V126"/>
+        </g>
+      ) : (
+        <>
+          <path d="M11 55L129 18L91 104L62 79L43 97L45 70ZM45 70L129 18L56 74L43 97M56 74L62 79"/>
+          <path d="M12 130Q73 134 68 112C64 96 37 121 79 128Q111 132 124 100" strokeDasharray="5 7"/>
+          <path d="M26 20L30 33M12 33L21 38M44 23L40 33"/>
+        </>
+      )}
+    </svg>
+  );
+}
+
+export function BoardHeader({ kind }: { kind: keyof typeof prompts }) {
+  const [note, action, href, art] = prompts[kind];
+  return (
+    <div className="deskIntro boardIntro">
+      <div>
+        <small>{"//"} {kind}</small>
+        <h1>{titles[kind]}</h1>
+        {kind === "events" && <p>Meet the people behind the usernames.</p>}
+      </div>
+      <aside>
+        <Link href={href}>{note}<strong>{action} ↗</strong></Link>
+        <Doodle art={art} />
+      </aside>
+    </div>
+  );
+}
 
 const pages = {
   "ship-log": {
