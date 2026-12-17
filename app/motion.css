@@ -1,0 +1,67 @@
+
+/* Native cursor hotspots stay aligned even during fast scrolling. */
+@media (hover: hover) and (pointer: fine) and (forced-colors: none) {
+  .communitySite {
+    --arrow: url("/arrow-dark.svg") 3 2, auto;
+    --target: url("/focus-dark.svg") 16 16, pointer;
+    cursor: var(--arrow);
+  }
+  .communitySite.light {
+    --arrow: url("/arrow-light.svg") 3 2, auto;
+    --target: url("/focus-light.svg") 16 16, pointer;
+  }
+  .communitySite :is(a[href], button:enabled, summary, [role="button"], input[type="checkbox"]) {
+    cursor: var(--target);
+  }
+  .communitySite :is(input,textarea,[contenteditable="true"]):not([type="checkbox"],[type="file"],[type="range"]) {
+    cursor: text;
+  }
+}
+
+/* Native view timelines keep scroll position and keyboard navigation intact. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .homePage :is(.missionBlock,.activities,.listing,.partners,.peopleBlock) > h2,
+    .homeFooter h2 {
+      animation: headingRise ease-out both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 85%;
+    }
+    .homePage :is(.activities, .listing:not([data-detail])) .cards > article,
+    .organisers > li {
+      animation: cardRise ease-out both;
+      animation-timeline: view();
+      animation-range: entry 0% entry min(160px, 85%);
+    }
+    .homePage .cards > article:nth-child(3n + 2) { animation-range-start: entry 5%; }
+    .homePage .cards > article:nth-child(3n) { animation-range-start: entry 10%; }
+    .homePage .cards > article:focus-within,
+    .homePage h2:focus-within { animation: none; }
+    .partnerSketch, .deskEmpty .builderSketch, .activities article small svg {
+      animation: sketchPop linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 35%;
+    }
+    .partnerSketch { view-timeline-name: --partner; }
+    .partnerSketch path:last-child {
+      stroke-dasharray: 1;
+      animation: drawNote linear both;
+      animation-timeline: --partner;
+      animation-range: entry 0% cover 28%;
+    }
+    @keyframes drawNote { from {stroke-dashoffset:1} to {stroke-dashoffset:0} }
+    @keyframes headingRise {
+      from {opacity:.35;translate:0 18px}
+      to {opacity:1;translate:0 0}
+    }
+    @keyframes cardRise {
+      from {opacity:.35;translate:0 26px;scale:.98}
+      to {opacity:1;translate:0 0;scale:1}
+    }
+    @keyframes sketchPop {
+      from {rotate:-7deg;scale:.86}
+      75% {rotate:1.5deg;scale:1.025}
+      to {rotate:0deg;scale:1}
+    }
+  }
+}

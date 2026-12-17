@@ -8,6 +8,7 @@ import "./navbar.css";
 import "./hero.css";
 import "./home.css";
 import "./pages.css";
+import "./motion.css";
 import { Shell } from "./ui";
 export const metadata = {
   metadataBase: new URL(process.env.SITE_URL || "http://localhost:3000"),

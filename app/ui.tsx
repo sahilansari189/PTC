@@ -75,7 +75,7 @@ export function Shell({
   if (path === "/admin") return <>{children}</>;
   return (
     <Membership.Provider value={email}>
-    <div className={light ? "light" : ""}>
+    <div className={light ? "communitySite light" : "communitySite"}>
       <a href="#content" className="skipLink">
         Skip to content
       </a>
