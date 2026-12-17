@@ -3,7 +3,15 @@ import { usePathname } from "next/navigation";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { X, UserRound, Eye, EyeOff, ArrowUpRight } from "lucide-react";
+import {
+  X,
+  UserRound,
+  LayoutDashboard,
+  LogOut,
+  Eye,
+  EyeOff,
+  ArrowUpRight,
+} from "lucide-react";
 
 const headings = {
   login: "Welcome back.",
@@ -80,7 +88,10 @@ export default function Member({
   }
   const loadAuth = useRef<() => void>(() => {});
   useEffect(() => {
-    if (!config) { identify(""); return; }
+    if (!config) {
+      identify("");
+      return;
+    }
     let active = true,
       loading = false;
     let unsubscribe: (() => void) | undefined;
@@ -167,11 +178,7 @@ export default function Member({
     setBusy(true);
     notify("");
     try {
-      if (account) {
-        const { error } = await db.auth.signOut({ scope: "local" });
-        if (error) throw error;
-        dialog.current?.close();
-      } else if (mode === "login") {
+      if (mode === "login") {
         const { error } = await db.auth.signInWithPassword({
           email: address,
           password,
@@ -239,6 +246,10 @@ export default function Member({
       setBusy(false);
     }
   }
+  if (account)
+    return (
+      <AccountMenu key={email} email={email} db={db} closeMenu={closeMenu} />
+    );
   return (
     <>
       <button
@@ -272,142 +283,123 @@ export default function Member({
             <X />
           </button>
         </div>
-        <h2 id="memberTitle">{account ? "Your account." : headings[mode]}</h2>
+        <h2 id="memberTitle">{headings[mode]}</h2>
         {!config || authError ? (
           <p>Member login is currently unavailable.</p>
         ) : !db ? (
           <p role="status">Loading sign-in…</p>
         ) : (
-          <form key={account ? "account" : mode} onSubmit={submit}>
-            {account ? (
+          <form key={mode} onSubmit={submit}>
+            {(mode === "login" || mode === "signup") && (
               <>
-                <p>{email}</p>
-                <Link
-                  href="/dashboard"
-                  className="btn"
-                  onClick={() => dialog.current?.close()}
+                <button
+                  type="button"
+                  className="googleLogin"
+                  onClick={googleLogin}
+                  disabled={busy || googleBusy}
                 >
-                  My dashboard <ArrowUpRight />
-                </Link>
-              </>
-            ) : (
-              <>
-                {(mode === "login" || mode === "signup") && (
-                  <>
-                    <button
-                      type="button"
-                      className="googleLogin"
-                      onClick={googleLogin}
-                      disabled={busy || googleBusy}
-                    >
-                      <svg viewBox="0 0 24 24" aria-hidden="true">
-                        <path
-                          fill="#4285F4"
-                          d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09Z"
-                        />
-                        <path
-                          fill="#34A853"
-                          d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84A11 11 0 0 0 12 23Z"
-                        />
-                        <path
-                          fill="#FBBC05"
-                          d="M5.84 14.1A6.6 6.6 0 0 1 5.5 12c0-.73.12-1.44.34-2.1V7.06H2.18a11 11 0 0 0 0 9.88z"
-                        />
-                        <path
-                          fill="#EA4335"
-                          d="M12 5.37c1.62 0 3.06.56 4.2 1.64l3.15-3.15A10.56 10.56 0 0 0 12 1a11 11 0 0 0-9.82 6.06L5.84 9.9C6.71 7.3 9.14 5.37 12 5.37Z"
-                        />
-                      </svg>
-                      {googleBusy ? "Connecting…" : "Continue with Google"}
-                    </button>
-                    <div role="status">{message}</div>
-                    <div className="emailDivider">or use email</div>
-                  </>
-                )}
-                {mode === "signup" && (
-                  <p>
-                    Already joined the community? Use your registration email to
-                    create your login. Your public profile stays unchanged.
-                  </p>
-                )}
-                {mode !== "reset" && (
-                  <label>
-                    Email
-                    <input
-                      type="email"
-                      name="email"
-                      autoComplete="email"
-                      required
-                      placeholder="you@example.com"
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path
+                      fill="#4285F4"
+                      d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09Z"
                     />
-                  </label>
-                )}
-                {mode !== "forgot" && (
-                  <label>
-                    {mode === "login" ? "Password" : "New password"}
-                    <span className="passwordBox">
-                      <input
-                        name="password"
-                        type={visible ? "text" : "password"}
-                        autoComplete={
-                          mode === "login" ? "current-password" : "new-password"
-                        }
-                        required
-                        minLength={mode === "login" ? 1 : 8}
-                        placeholder={
-                          mode === "login"
-                            ? "Enter your password"
-                            : "At least 8 characters"
-                        }
-                      />
-                      <button
-                        type="button"
-                        aria-label={visible ? "Hide password" : "Show password"}
-                        onClick={() => reveal(!visible)}
-                      >
-                        {visible ? <EyeOff /> : <Eye />}
-                      </button>
-                    </span>
-                  </label>
-                )}
-                {mode === "login" && (
-                  <button
-                    type="button"
-                    className="accent self-end"
-                    disabled={busy || googleBusy}
-                    onClick={() => change("forgot")}
-                  >
-                    Forgot password?
-                  </button>
-                )}
+                    <path
+                      fill="#34A853"
+                      d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84A11 11 0 0 0 12 23Z"
+                    />
+                    <path
+                      fill="#FBBC05"
+                      d="M5.84 14.1A6.6 6.6 0 0 1 5.5 12c0-.73.12-1.44.34-2.1V7.06H2.18a11 11 0 0 0 0 9.88z"
+                    />
+                    <path
+                      fill="#EA4335"
+                      d="M12 5.37c1.62 0 3.06.56 4.2 1.64l3.15-3.15A10.56 10.56 0 0 0 12 1a11 11 0 0 0-9.82 6.06L5.84 9.9C6.71 7.3 9.14 5.37 12 5.37Z"
+                    />
+                  </svg>
+                  {googleBusy ? "Connecting…" : "Continue with Google"}
+                </button>
+                <div role="status">{message}</div>
+                <div className="emailDivider">or use email</div>
               </>
             )}
-            {(account || mode === "forgot" || mode === "reset") && (
+            {mode === "signup" && (
+              <p>
+                Already joined the community? Use your registration email to
+                create your login. Your public profile stays unchanged.
+              </p>
+            )}
+            {mode !== "reset" && (
+              <label>
+                Email
+                <input
+                  type="email"
+                  name="email"
+                  autoComplete="email"
+                  required
+                  placeholder="you@example.com"
+                />
+              </label>
+            )}
+            {mode !== "forgot" && (
+              <label>
+                {mode === "login" ? "Password" : "New password"}
+                <span className="passwordBox">
+                  <input
+                    name="password"
+                    type={visible ? "text" : "password"}
+                    autoComplete={
+                      mode === "login" ? "current-password" : "new-password"
+                    }
+                    required
+                    minLength={mode === "login" ? 1 : 8}
+                    placeholder={
+                      mode === "login"
+                        ? "Enter your password"
+                        : "At least 8 characters"
+                    }
+                  />
+                  <button
+                    type="button"
+                    aria-label={visible ? "Hide password" : "Show password"}
+                    onClick={() => reveal(!visible)}
+                  >
+                    {visible ? <EyeOff /> : <Eye />}
+                  </button>
+                </span>
+              </label>
+            )}
+            {mode === "login" && (
+              <button
+                type="button"
+                className="accent self-end"
+                disabled={busy || googleBusy}
+                onClick={() => change("forgot")}
+              >
+                Forgot password?
+              </button>
+            )}
+            {(mode === "forgot" || mode === "reset") && (
               <div role="status">{message}</div>
             )}
             <button
               type="submit"
               className={
-                !account && (mode === "login" || mode === "signup")
-                  ? "btn"
-                  : "btn primary"
+                mode === "login" || mode === "signup" ? "btn" : "btn primary"
               }
               disabled={busy || googleBusy}
             >
               {busy
                 ? "Please wait…"
-                : account
-                  ? "Sign out"
-                  : mode === "login"
-                    ? "Log in"
-                    : mode === "signup"
-                      ? "Create account"
-                      : mode === "forgot"
-                        ? "Send reset link"
-                        : "Update password"}
+                : mode === "login"
+                  ? "Log in"
+                  : mode === "signup"
+                    ? "Create account"
+                    : mode === "forgot"
+                      ? "Send reset link"
+                      : "Update password"}
               <ArrowUpRight />
             </button>
-            {!account && mode !== "reset" && (
+            {mode !== "reset" && (
               <button
                 type="button"
                 className="justify-center"
@@ -420,6 +412,92 @@ export default function Member({
           </form>
         )}
       </dialog>
+    </>
+  );
+}
+
+function AccountMenu({
+  email,
+  db,
+  closeMenu,
+}: {
+  email: string;
+  db: SupabaseClient | null;
+  closeMenu: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    function outside(event: Event) {
+      if (
+        event.target instanceof Node &&
+        !trigger.current?.contains(event.target) &&
+        !panel.current?.contains(event.target)
+      )
+        setOpen(false);
+    }
+    function escape(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setOpen(false);
+        trigger.current?.focus();
+      }
+    }
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("focusin", outside);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("focusin", outside);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [open]);
+  async function signOut() {
+    if (!db || busy) return;
+    setBusy(true);
+    setError(false);
+    try {
+      const result = await db.auth.signOut({ scope: "local" });
+      if (result.error) throw result.error;
+      setOpen(false);
+    } catch {
+      setError(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <>
+      <button
+        ref={trigger}
+        className="memberTrigger"
+        aria-expanded={open}
+        aria-controls={open ? "accountPanel" : undefined}
+        onClick={() => {
+          closeMenu();
+          setOpen(!open);
+        }}
+      >
+        <UserRound />
+        Account
+      </button>
+      {open && (
+        <div ref={panel} id="accountPanel" className="accountPanel">
+          <span title={email}>{email}</span>
+          <Link href="/dashboard" onClick={() => setOpen(false)}>
+            <LayoutDashboard size={16} />
+            My dashboard
+          </Link>
+          <button disabled={busy || !db} onClick={signOut}>
+            <LogOut size={16} />
+            {busy ? "Signing out…" : "Sign out"}
+          </button>
+          {error && <p role="alert">Couldn’t sign out. Try again.</p>}
+        </div>
+      )}
     </>
   );
 }

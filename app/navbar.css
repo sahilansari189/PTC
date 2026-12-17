@@ -187,3 +187,43 @@
     height:22px;
   }
 }
+
+.siteBar .accountPanel {
+  position:absolute;
+  inset:calc(100% + 8px) 0 auto auto;
+  width:min(252px,90vw);
+  padding:6px;
+  background:var(--surface);
+  border:1px solid var(--edge);
+  border-radius:16px;
+  box-shadow:0 12px 32px #0003;
+  color:var(--fg);
+  font-size:14px;
+}
+.accountPanel > span {
+  display:block;
+  padding:9px 11px 12px;
+  margin-bottom:4px;
+  border-bottom:1px solid var(--edge);
+  color:var(--muted);
+  font-size:13px;
+  overflow:hidden;
+  white-space:nowrap;
+  text-overflow:ellipsis;
+}
+.siteBar .accountPanel :is(a,button) {
+  display:flex;
+  width:100%;
+  align-items:center;
+  justify-content:flex-start;
+  gap:10px;
+  padding:11px;
+  border-radius:10px;
+  font:inherit;
+  font-weight:500;
+}
+.siteBar .accountPanel :is(a,button):is(:hover,:focus-visible) {
+  background:color-mix(in srgb,var(--fg) 7%,transparent);
+  color:var(--accent);
+}
+.accountPanel p {padding:8px 11px}
