@@ -7,6 +7,7 @@ import { notFound } from "next/navigation";
 import { ArrowUpRight, CalendarDays, MapPin, ArrowDown } from "lucide-react";
 import River from "../river";
 import { Board } from "../ui";
+import { HeroAction } from "../membership";
 import { People, Form } from "../interactive";
 import { directory, socialUrl, hasDetail, pages, titles, forms } from "../data";
 function Mission() {
@@ -151,9 +152,7 @@ export default async function Page({
               want to build something together in Prayagraj.
             </p>
             <div className="heroLinks">
-              <Link className="btn primary" href="/join">
-                Join the Community <ArrowUpRight />
-              </Link>
+              <HeroAction />
               <Link className="btn" href="/events">
                 <CalendarDays /> Explore Events
               </Link>

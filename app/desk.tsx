@@ -1,3 +1,5 @@
+import { useContext } from "react";
+import { Membership } from "./membership";
 import Link from "next/link";
 import { MoveUpRight, Plus } from "lucide-react";
 import { titles } from "./data";
@@ -45,7 +47,12 @@ function Doodle({ art }: { art: (typeof prompts)[keyof typeof prompts][3] }) {
 }
 
 export function BoardHeader({ kind }: { kind: keyof typeof prompts }) {
-  const [note, action, href, art] = prompts[kind];
+  const email = useContext(Membership);
+  const [note, action, href, art] = email !== "" && kind === "builders"
+    ? ["Your builder profile", "Open my dashboard", "/dashboard", "plane"] as const
+    : email !== "" && kind === "projects"
+      ? ["Built something today?", "Write a ship log", "/dashboard?write=ship-log", "rocket"] as const
+      : prompts[kind];
   return (
     <div className="deskIntro boardIntro">
       <div>
@@ -149,8 +156,20 @@ function Sketch({ desk = false }: { desk?: boolean }) {
     </svg>
   );
 }
-export function DeskHeader({ kind }: { kind: Desk }) {
+function useDeskPage(kind: Desk) {
+  const email = useContext(Membership);
   const page = pages[kind];
+  if (email === "") return page;
+  if (kind === "ship-log") return { ...page, link: "Write today’s log" };
+  if (kind !== "challenges") return page;
+  return {
+    ...page, note: "Looking for inspiration?", link: "Explore projects",
+    hint: "See what other builders are working on while you wait.",
+    button: "Explore projects", href: "/projects",
+  };
+}
+export function DeskHeader({ kind }: { kind: Desk }) {
+  const page = useDeskPage(kind);
   return (
     <div className="deskIntro">
       <div>
@@ -172,7 +191,7 @@ export function DeskHeader({ kind }: { kind: Desk }) {
   );
 }
 export function DeskEmpty({ kind }: { kind: Desk }) {
-  const page = pages[kind];
+  const page = useDeskPage(kind);
   return (
     <div className="deskEmpty">
       <Sketch desk={kind !== "challenges"} />

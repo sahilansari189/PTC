@@ -3,6 +3,7 @@ import { BoardHeader, hasPrompt, DeskHeader, DeskEmpty, type Desk } from "./desk
 import BrandIcon from "./brand";
 import { galleryItems } from "./gallery";
 import Image from "next/image";
+import { Membership } from "./membership";
 import Member from "./member";
 import { eventPhotos, mediaPath } from "./media";
 import { emptyMessages } from "./data";
@@ -45,6 +46,8 @@ export function Shell({
   items: Item[];
   failed: boolean;
 }) {
+  const [email, identify] = useState<string | null>(null);
+  const links = email === "" ? pages : pages.filter(n => n !== "join");
   const socials = directory(items, "socials").filter((x) =>
     socialUrl(x.links.Profile),
   );
@@ -71,6 +74,7 @@ export function Shell({
   }, []);
   if (path === "/admin") return <>{children}</>;
   return (
+    <Membership.Provider value={email}>
     <div className={light ? "light" : ""}>
       <a href="#content" className="skipLink">
         Skip to content
@@ -110,13 +114,13 @@ export function Shell({
             >
               {light ? <Moon /> : <Sun />}
             </button>
-            <Member config={config} closeMenu={() => open(false)} />
-            <Link className="barJoin" onClick={() => open(false)} href="/join">
+            <Member email={email} identify={identify} config={config} closeMenu={() => open(false)} />
+            {email === "" && <Link className="barJoin" onClick={() => open(false)} href="/join">
               <span>
                 Join<span className="joinSuffix"> Community</span>
               </span>
               <ArrowUpRight />
-            </Link>
+            </Link>}
             <button
               className="mobile"
               aria-label="Menu"
@@ -149,7 +153,7 @@ export function Shell({
         />
         {[
           ...detail,
-          ...pages.map((n) => ({
+          ...links.map((n) => ({
             name: n || "Home",
             path: "/" + n,
             tag: "Page",
@@ -192,7 +196,7 @@ export function Shell({
           THE NEXT BUILD.
         </h2>
         <div className="flex flex-wrap gap-5">
-          {pages.slice(1).map((n) => (
+          {links.slice(1).map((n) => (
             <Link
               prefetch={false}
               key={n}
@@ -224,6 +228,7 @@ export function Shell({
         <small>&gt; community.status()　● Active and building_</small>
       </footer>
     </div>
+    </Membership.Provider>
   );
 }
 function save(key: string, value: string[]) {

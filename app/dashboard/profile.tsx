@@ -7,19 +7,7 @@ import { ArrowUpRight, Save } from "lucide-react";
 import { memberClient, type Config } from "../member-client";
 import Uploader from "../admin/uploader";
 import type { SupabaseClient } from "@supabase/supabase-js";
-type Profile = {
-  topic?: string;
-  status: string;
-  name: string;
-  role: string;
-  interests: string;
-  github: string;
-  linkedin: string;
-  showEmail: boolean;
-  image: string;
-  slug: string;
-  open: boolean;
-};
+import { request, type Profile } from "../member-profile";
 const statuses: Record<string, string> = {
   unregistered:
     "No registration matches this verified email. Join the community with this address to request a builder profile.",
@@ -106,22 +94,7 @@ export default function Dashboard({ config }: { config?: Config }) {
     </section>
   );
 }
-async function request(db: SupabaseClient, email: string, body?: FormData) {
-  const {
-    data: { session },
-  } = await db.auth.getSession();
-  if (!session || session.user.email !== email)
-    throw Error("Sign in again to load your profile.");
-  const response = await fetch("/api/member", {
-    method: body ? "POST" : "GET",
-    headers: { Authorization: "Bearer " + session.access_token },
-    cache: "no-store",
-    body,
-  });
-  const data = await response.json();
-  if (!response.ok) throw Error(data.error || "Unable to load profile.");
-  return data as Profile;
-}
+
 function Editor({ db, email }: { db: SupabaseClient; email: string }) {
   const [profile, set] = useState<Profile>(),
     [message, tell] = useState(""),

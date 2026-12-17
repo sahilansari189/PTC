@@ -12,3 +12,5 @@ export function memberClient(config?: Config) {
     },
   }));
 }
+
+export function currentMemberClient() { return client; }

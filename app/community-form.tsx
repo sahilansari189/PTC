@@ -1,4 +1,8 @@
 "use client";
+import { useContext } from "react";
+import { Membership } from "./membership";
+import { usePathname, useRouter } from "next/navigation";
+import { request } from "./member-profile";
 import PictureCrop from "./picture-crop";
 import { maxBytes } from "./media";
 import { useWatch } from "react-hook-form";
@@ -7,6 +11,40 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Submission, schema } from "./schema";
 export function Form({ type }: { type: string }) {
+  const email = useContext(Membership);
+  const path = usePathname();
+  if (type !== "join") return <Fields type={type} />;
+  if (email === null) return null;
+  if (!email) return <Fields type="join" />;
+  if (path !== "/join") return null;
+  return <CheckRegistration key={email} email={email} />;
+}
+
+function CheckRegistration({ email }: { email: string }) {
+  const router = useRouter();
+  const [state, update] = useState("checking");
+  useEffect(() => {
+    let active = true;
+    async function check() {
+      const { currentMemberClient } = await import("./member-client");
+      const db = currentMemberClient();
+      if (!db) throw Error();
+      const profile = await request(db, email);
+      if (!active) return;
+      if (profile.status === "unregistered") update("new");
+      else router.replace("/dashboard");
+    }
+    check().catch(() => { if (active) update("error"); });
+    return () => { active = false; };
+  }, [email, router]);
+  if (state === "new") return <Fields type="join" email={email} />;
+  return <p className="wrap" role="status">{state === "error"
+    ? "Could not check your registration. Please retry from your dashboard."
+    : "Checking your registration…"}</p>;
+}
+
+function Fields({ type, email }: { type: string; email?: string }) {
+  const router = useRouter();
   const [msg, set] = useState("");
   const picture = useRef<HTMLInputElement>(null);
   const [preview, show] = useState("");
@@ -25,6 +63,7 @@ export function Form({ type }: { type: string }) {
     resolver: zodResolver(schema),
     defaultValues: {
       type,
+      email: email ?? "",
       volunteer: type === "volunteer",
       speaker: type === "speak",
       public: false,
@@ -85,6 +124,10 @@ export function Form({ type }: { type: string }) {
                       body: payload,
                     },
               );
+              if (r.status === 201 && email) {
+                router.replace("/dashboard");
+                return;
+              }
               if (r.status === 415 || r.status === 413)
                 return set(
                   "Choose a still JPEG, PNG or WebP up to 4 MB and 36 megapixels.",
@@ -198,6 +241,7 @@ export function Form({ type }: { type: string }) {
                 {i < 8 ? label : null}
                 <input
                   type={i >= 8 ? "checkbox" : i === 1 ? "email" : "text"}
+                  readOnly={field === "email" && !!email}
                   {...register(field)}
                 />
                 {i >= 8 ? label : null}

@@ -15,8 +15,12 @@ type Mode = keyof typeof headings;
 export default function Member({
   config,
   closeMenu,
+  email,
+  identify,
 }: {
   config?: { url: string; key: string };
+  email: string | null;
+  identify: (email: string) => void;
   closeMenu: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -65,8 +69,7 @@ export default function Member({
       redirecting(false);
     }
   }
-  const [email, identify] = useState(""),
-    [mode, select] = useState<Mode>("login"),
+  const [mode, select] = useState<Mode>("login"),
     [message, notify] = useState(""),
     [busy, setBusy] = useState(false),
     [visible, reveal] = useState(false);
@@ -77,7 +80,7 @@ export default function Member({
   }
   const loadAuth = useRef<() => void>(() => {});
   useEffect(() => {
-    if (!config) return;
+    if (!config) { identify(""); return; }
     let active = true,
       loading = false;
     let unsubscribe: (() => void) | undefined;
@@ -95,6 +98,7 @@ export default function Member({
         if (!db) throw Error();
         // Subscribe before the client delivers the password recovery event.
         const { data } = db.auth.onAuthStateChange((event, session) => {
+          if (!active) return;
           identify(session?.user.email || "");
           if (event === "PASSWORD_RECOVERY") {
             change("reset");
@@ -139,6 +143,7 @@ export default function Member({
         localStorage.getItem("ptc-member-session")
       )
         void init();
+      else identify("");
     } catch {
       void init();
     }
@@ -150,7 +155,7 @@ export default function Member({
       window.removeEventListener("ptc-login", open);
       window.removeEventListener("storage", storage);
     };
-  }, [config, path]);
+  }, [config, path, identify]);
   const account = email && mode !== "reset";
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
