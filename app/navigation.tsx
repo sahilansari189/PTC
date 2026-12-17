@@ -37,7 +37,11 @@ export default function Navigation({
   close: () => void;
 }) {
   const root = useRef<HTMLDivElement>(null);
+  const hovered = useRef<HTMLDetailsElement | null>(null);
+  const timer = useRef<number | undefined>(undefined);
   function collapse() {
+    window.clearTimeout(timer.current);
+    hovered.current = null;
     const panel =
       root.current?.querySelector<HTMLDetailsElement>("details[open]");
     if (panel) panel.open = false;
@@ -47,9 +51,15 @@ export default function Navigation({
       if (e.target instanceof Node && !root.current?.contains(e.target))
         collapse();
     }
+    function escape(e: KeyboardEvent) {
+      if (e.key === "Escape" && hovered.current) collapse();
+    }
+    document.addEventListener("keydown", escape);
     document.addEventListener("pointerdown", outside);
     document.addEventListener("focusin", outside);
     return () => {
+      window.clearTimeout(timer.current);
+      document.removeEventListener("keydown", escape);
       document.removeEventListener("pointerdown", outside);
       document.removeEventListener("focusin", outside);
     };
@@ -79,9 +89,40 @@ export default function Navigation({
           key={title}
           name="main-sections"
           className="navGroup"
+          onPointerEnter={(e) => {
+            if (
+              e.pointerType !== "mouse" ||
+              !window.matchMedia("(min-width:1121px) and (any-hover:hover)")
+                .matches
+            )
+              return;
+            window.clearTimeout(timer.current);
+            const group = e.currentTarget;
+            if (!group.open) {
+              hovered.current = group;
+              group.open = true;
+            }
+          }}
+          onPointerLeave={(e) => {
+            const group = e.currentTarget;
+            if (hovered.current !== group) return;
+            timer.current = window.setTimeout(() => {
+              if (hovered.current === group && !group.querySelector("a:focus"))
+                collapse();
+            }, 160);
+          }}
           data-current={entries.some(([, url]) => active(url)) || undefined}
         >
-          <summary>
+          <summary
+            onClick={(e) => {
+              // Keep an already visible hover menu open on the first click.
+              if (hovered.current === e.currentTarget.parentElement) {
+                if (e.detail > 0) e.preventDefault();
+                hovered.current = null;
+                window.clearTimeout(timer.current);
+              }
+            }}
+          >
             {title}
             <ChevronDown size={16} aria-hidden="true" />
           </summary>
