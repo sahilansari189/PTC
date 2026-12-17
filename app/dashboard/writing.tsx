@@ -1,6 +1,17 @@
-import { useState, useEffect, type FormEvent } from "react";
+import { articleLimit, maxBytes } from "../media";
+import { useRef, useState, useEffect, type FormEvent } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { articles, type SubmissionRow } from "../articles";
+function Preview({ file }: { file: File }) {
+  const preview = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const url = URL.createObjectURL(file);
+    if (preview.current) preview.current.style.backgroundImage = "url("+url+")";
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+  return <div ref={preview} role="img" aria-label={file.name}
+    style={{height:240,backgroundPosition:"center",backgroundSize:"contain",backgroundRepeat:"no-repeat"}}/>;
+}
 export default function Writing({
   db,
   initial,
@@ -13,6 +24,9 @@ export default function Writing({
     [message, tell] = useState(""),
     [rows, set] = useState<SubmissionRow[]>([]),
     [revision, reload] = useState(0);
+  const [blocks, edit] = useState<{ text: string; image?: File }[]>([
+    { text: "" },
+  ]);
   const log = tag === "Ship log";
   useEffect(() => {
     let active = true;
@@ -43,16 +57,40 @@ export default function Writing({
       ? ["Built", "Broke", "Learned"]
           .map((k) => k + " — " + String(data.get(k)).trim())
           .join("\n")
-      : data.get("body");
+      : blocks
+          .map((b, i) => (i ? "\n\n[image:" + i + "]\n\n" : "") + b.text)
+          .join("");
+    if (
+      !log &&
+      (blocks
+        .map((b) => b.text)
+        .join("")
+        .trim().length < 10 ||
+        body.length > 30000)
+    )
+      return tell(
+        "Write at least 10 characters and keep the post under 30,000 characters.",
+      );
+    const live = String(data.get("live") || "").trim();
+    if (live && !/^https:\/\//i.test(live))
+      return tell("Use an HTTPS project link.");
     lock(true);
     tell("");
     try {
-      await articles(db, "POST", {
+      const payload = {
         title: data.get("title"),
         author: data.get("author"),
         tag,
         body,
-      });
+        ...(live ? { live } : {}),
+      };
+      const upload = new FormData();
+      upload.append("payload", JSON.stringify(payload));
+      if (!log)
+        for (const block of blocks)
+          if (block.image) upload.append("image", block.image);
+      await articles(db, "POST", upload);
+      if (!log) edit([{ text: "" }]);
       form.reset();
       tell(
         "Submitted for review. Your post will appear publicly after approval.",
@@ -94,17 +132,81 @@ export default function Writing({
           />
         </label>
         <div hidden={log}>
-          <label>
-            {tag} text
-            <textarea
-              name="body"
-              rows={12}
-              required={!log}
-              disabled={log}
-              minLength={10}
-              maxLength={30000}
-            />
-          </label>
+          {blocks.map((block, i) => (
+            <div key={i}>
+              {block.image && (
+                <>
+                  <Preview file={block.image} />
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      const next = blocks.slice();
+                      next[i - 1] = {
+                        ...next[i - 1],
+                        text: [next[i - 1].text, block.text]
+                          .filter(Boolean)
+                          .join("\n\n"),
+                      };
+                      next.splice(i, 1);
+                      edit(next);
+                    }}
+                  >
+                    Remove image
+                  </button>
+                </>
+              )}
+              <label>
+                {i ? "Continue writing" : tag + " text"}
+                <textarea
+                  rows={blocks.length === 1 ? 12 : 5}
+                  disabled={log || busy}
+                  maxLength={30000}
+                  value={block.text}
+                  onChange={(e) =>
+                    edit(
+                      blocks.map((b, j) =>
+                        i === j ? { ...b, text: e.target.value } : b,
+                      ),
+                    )
+                  }
+                />
+              </label>
+              {blocks.length <= articleLimit && (
+                <label>
+                  Insert images below
+                  <input
+                    type="file"
+                    multiple
+                    accept="image/jpeg,image/png,image/webp"
+                    disabled={log || busy}
+                    onChange={(e) => {
+                      const files = Array.from(e.target.files ?? []);
+                      e.target.value = "";
+                      const next = blocks.slice();
+                      next.splice(
+                        i + 1,
+                        0,
+                        ...files.map((image) => ({ image, text: "" })),
+                      );
+                      if (
+                        next.length > articleLimit + 1 ||
+                        next.reduce((sum, b) => sum + (b.image?.size ?? 0), 0) >
+                          maxBytes
+                      )
+                        return tell("Choose up to six images totalling 4 MB.");
+                      tell("");
+                      edit(next);
+                    }}
+                  />
+                </label>
+              )}
+            </div>
+          ))}
+          <p>
+            JPEG, PNG or WebP · Up to 6 images, 4 MB combined. The first image
+            appears on the article card.
+          </p>
         </div>
         <div hidden={!log}>
           {["Built", "Broke", "Learned"].map((k, i) => (
@@ -119,6 +221,16 @@ export default function Writing({
               />
             </label>
           ))}
+          <label>
+            Live project link (optional)
+            <input
+              type="url"
+              name="live"
+              maxLength={2048}
+              placeholder="https://"
+              disabled={!log}
+            />
+          </label>
         </div>
         <p>
           Only your byline and post are published. An admin reviews each

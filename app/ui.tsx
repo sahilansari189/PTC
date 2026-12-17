@@ -5,7 +5,7 @@ import { galleryItems } from "./gallery";
 import Image from "next/image";
 import { Membership } from "./membership";
 import Member from "./member";
-import { eventPhotos, mediaPath } from "./media";
+import { articlePhotos, eventPhotos, mediaPath } from "./media";
 import { emptyMessages } from "./data";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -450,7 +450,9 @@ export function Board({ kind, item }: { kind: string; item?: Item }) {
                 d = x.date.replaceAll("-", ""),
                 member = x.kind === "builders",
                 post = x.kind === "blog",
-                project = x.kind === "projects";
+                project = x.kind === "projects",
+                inline = post ? articlePhotos(x.links) : {},
+                text = inline.Article1 ? x.body.replace(/\[image:[1-6]\]/g,"").trim() : x.body;
               return (
                 <article
                   key={id}
@@ -468,7 +470,7 @@ export function Board({ kind, item }: { kind: string; item?: Item }) {
                       {poster(x)}
                     </button>
                   ) : (
-                    poster(x)
+                    poster(!item && inline.Article1 && !x.links.Image ? {...x,links:{...x.links,Image:inline.Article1}} : x)
                   )}
                   {homeGallery ? null : gallery ? (
                     x.tag === "Events" ? (
@@ -501,14 +503,20 @@ export function Board({ kind, item }: { kind: string; item?: Item }) {
                           {[x.author, x.date].filter(Boolean).join(" · ")}
                         </div>
                       )}
-                      <p className={post ? "articleText" : undefined}>
-                        {post &&
-                        !item &&
-                        kind !== "ship-log" &&
-                        x.body.length > 200
-                          ? x.body.slice(0, 200) + "…"
-                          : x.body}
-                      </p>
+                      {item && inline.Article1 ? (
+                        <div className="articleText">
+                          {x.body.split(/\[image:([1-6])\]/).map((part,i) =>
+                            i%2 ? inline["Article"+part] && (
+                              <Image key={i} unoptimized width={1800} height={1200} loading="lazy"
+                                style={{width:"100%",height:"auto",borderRadius:14}}
+                                src={inline["Article"+part]} alt={x.name+" — image "+part}/>
+                            ) : part.trim() && <p key={i}>{part.trim()}</p>
+                          )}
+                        </div>
+                      ) : <p className={post ? "articleText" : undefined}>
+                        {post && !item && kind !== "ship-log" && text.length > 200
+                          ? text.slice(0,200)+"…" : text}
+                      </p>}
                     </>
                   )}
                   {member && x.open && <small>Open to collaboration</small>}
@@ -581,7 +589,7 @@ export function Board({ kind, item }: { kind: string; item?: Item }) {
                   {Object.entries(x.links)
                     .filter(
                       ([n, v]) =>
-                        n !== "Image" &&
+                        n !== "Image" && !inline[n] &&
                         !photos.includes(v) &&
                         !(past && n === "Register"),
                     )

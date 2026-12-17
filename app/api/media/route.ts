@@ -1,5 +1,11 @@
 import { database } from "../../database";
-import { photoKey, mediaLabels, mediaPath, maxBytes } from "../../media";
+import {
+  articleLimit,
+  photoKey,
+  mediaLabels,
+  mediaPath,
+  maxBytes,
+} from "../../media";
 import { optimize } from "../../photo";
 export const dynamic = "force-dynamic";
 const fail = (status: number) => new Response(null, { status });
@@ -91,6 +97,14 @@ function mediaReferences(key: string) {
   // path() limits the key to the storage folder and a UUID filename.
   const url = "/api/media?key=" + key;
   const cover = 'links->>Image.eq."' + url + '"';
+  if (key.startsWith("blog/"))
+    return [
+      cover,
+      ...Array.from(
+        { length: articleLimit },
+        (_, i) => "links->>Article" + (i + 1) + '.eq."' + url + '"',
+      ),
+    ].join(",");
   return key.startsWith("events/")
     ? cover + ",links->>" + photoKey(url) + '.eq."' + url + '"'
     : cover;

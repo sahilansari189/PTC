@@ -1,8 +1,14 @@
+import { articleLimit, maxBytes } from "../../media";
+import { optimize } from "../../photo";
 import { z } from "zod";
 import { database } from "../../database";
 
 const article = z
   .object({
+    live: z
+      .url({ protocol: /^https$/ })
+      .max(2048)
+      .optional(),
     title: z.string().trim().min(2).max(160),
     author: z.string().trim().min(1).max(80),
     tag: z.enum(["Article", "Recap", "Ship log"]),
@@ -40,11 +46,47 @@ async function access(request: Request, admin = false) {
 export async function POST(request: Request) {
   const auth = await access(request);
   if (auth instanceof Response) return auth;
-  if (Number(request.headers.get("content-length")) > 150000)
+  if (Number(request.headers.get("content-length")) > maxBytes + 200000)
     return fail("Article is too large.", 413);
-  const parsed = article.safeParse(await request.json().catch(() => null));
+  let input: unknown;
+  let files: File[] = [];
+  try {
+    if (
+      request.headers.get("content-type")?.startsWith("multipart/form-data")
+    ) {
+      const form = await request.formData();
+      input = JSON.parse(String(form.get("payload")));
+      const parts = form.getAll("image");
+      if (!parts.every((part) => part instanceof File))
+        return fail("Invalid image.", 400);
+      files = parts;
+    } else input = await request.json();
+  } catch {
+    return fail("Invalid submission.", 400);
+  }
+  const parsed = article.safeParse(input);
   if (!parsed.success)
     return fail("Check the title, byline and article length.", 400);
+  const { tag, live, body } = parsed.data;
+  if ((tag !== "Ship log" && live) || (tag === "Ship log" && files.length))
+    return fail("Check the attachments for this post.", 400);
+  if (
+    files.length > articleLimit ||
+    files.reduce((n, f) => n + f.size, 0) > maxBytes
+  )
+    return fail("Use up to six images totalling 4 MB.", 413);
+  if (files.length) {
+    const markers: string[] = body.match(/\[image:\d+\]/g) ?? [];
+    if (
+      markers.length !== files.length ||
+      files.some((_, i) => !markers.includes("[image:" + (i + 1) + "]")) ||
+      body.replace(/\[image:\d+\]/g, "").trim().length < 10
+    )
+      return fail(
+        "Add at least 10 characters of text and keep each image in the post.",
+        400,
+      );
+  }
   const { db, owner } = auth;
   const { count, error } = await db
     .from("applications")
@@ -55,8 +97,40 @@ export async function POST(request: Request) {
   if (error) return fail("Unable to check submissions.");
   if ((count ?? 0) >= 10)
     return fail("Submission limit reached. Try again tomorrow.", 429);
-  const payload = { ...parsed.data, type: "article", review: "pending", owner };
+  const images: string[] = [];
+  const cleanup = async () => {
+    if (images.length)
+      await db.storage
+        .from("ptc-media")
+        .remove(images.map((url) => url.split("=")[1]));
+  };
+  for (const file of files) {
+    let image: Buffer;
+    try {
+      image = await optimize(Buffer.from(await file.arrayBuffer()), 1800);
+    } catch {
+      await cleanup();
+      return fail("Choose a still JPEG, PNG or WebP up to 36 megapixels.", 415);
+    }
+    const key = "blog/" + crypto.randomUUID() + ".webp";
+    const upload = await db.storage
+      .from("ptc-media")
+      .upload(key, image, { contentType: "image/webp", upsert: false });
+    if (upload.error) {
+      await cleanup();
+      return fail("Image upload failed. Please retry.");
+    }
+    images.push("/api/media?key=" + key);
+  }
+  const payload = {
+    images,
+    ...parsed.data,
+    type: "article",
+    review: "pending",
+    owner,
+  };
   const result = await db.from("applications").insert({ payload });
+  if (result.error) await cleanup();
   return result.error
     ? fail("Unable to submit. Please retry.")
     : respond({ submitted: true }, 201);
@@ -85,7 +159,7 @@ export async function GET(request: Request) {
       tag: p.tag,
       author: p.author,
       review: p.review,
-      ...(admin ? { body: p.body } : {}),
+      ...(admin ? { body: p.body, images: p.images, live: p.live } : {}),
     })),
   );
 }
@@ -125,7 +199,19 @@ export async function PATCH(request: Request) {
     );
     if (!claim.data)
       return fail("Another review is in progress. Refresh the queue.", 409);
-    if (decision === "reject") return respond({ review: "rejected" });
+    if (decision === "reject") {
+      if (p.images?.length) {
+        const removed = await db.storage
+          .from("ptc-media")
+          .remove(p.images.map((url: string) => url.split("=")[1]));
+        if (removed.error)
+          return respond({
+            review: "rejected",
+            warning: "Rejected, but private image cleanup failed.",
+          });
+      }
+      return respond({ review: "rejected" });
+    }
   } else if (p.review !== "publishing" || decision !== "approve")
     return fail("Already reviewed.", 409);
   const slug =
@@ -144,6 +230,14 @@ export async function PATCH(request: Request) {
     body: p.body,
     author: p.author,
     tag: p.tag,
+    links: p.live
+      ? { "View live project": p.live }
+      : Object.fromEntries(
+          (p.images ?? []).map((url: string, i: number) => [
+            "Article" + (i + 1),
+            url,
+          ]),
+        ),
     published: true,
     date: new Date(Date.parse(row.created_at) + 19800000)
       .toISOString()

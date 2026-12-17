@@ -5,7 +5,7 @@ import GalleryPicker from "./gallery-picker";
 import ArticleReview from "./article-review";
 import Inbox, { useInboxUpdates } from "./inbox";
 import Uploader, { cleanup, mediaRequest } from "./uploader";
-import { eventPhotos, photoKey, mediaLabels, mediaPath } from "../media";
+import { articlePhotos, eventPhotos, photoKey, mediaLabels, mediaPath } from "../media";
 import Link from "next/link";
 import { createClient } from "@supabase/supabase-js";
 import {
@@ -172,7 +172,7 @@ export default function Dashboard({
     select(row);
     link(
       Object.entries(row?.links ?? {}).filter(
-        ([n, v]) => !mediaPath.test(v) || (n !== "Image" && n !== photoKey(v)),
+        ([n, v]) => !articlePhotos({[n]:v})[n] && (!mediaPath.test(v) || (n !== "Image" && n !== photoKey(v))),
       ),
     );
     reset((x) => x + 1);
@@ -314,7 +314,7 @@ export default function Dashboard({
         open: form.has("open"),
         published: form.has("published"),
         profile_consent: form.has("profile_consent"),
-        links: Object.fromEntries(pairs),
+        links: { ...Object.fromEntries(pairs), ...articlePhotos(edit?.links ?? {}) },
       };
       const file = form.get("media"),
         oldImage = edit?.links.Image;
@@ -399,7 +399,7 @@ export default function Dashboard({
         throw new Error("Delete failed. Check permissions and try again.");
       load((old) => old.filter((r) => r.id !== row.id));
       const warnings = await Promise.all(
-        [deleted.links.Image, ...eventPhotos(deleted.links)].map((url) =>
+        [deleted.links.Image, ...eventPhotos(deleted.links), ...Object.values(articlePhotos(deleted.links))].map((url) =>
           cleanup(db, url),
         ),
       );

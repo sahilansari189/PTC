@@ -5,6 +5,8 @@ export type SubmissionRow = {
   author: string;
   tag: string;
   body?: string;
+  images?: string[];
+  live?: string;
   review: string;
   created_at: string;
 };
@@ -22,10 +24,13 @@ export async function articles(
     method,
     cache: "no-store",
     headers: {
-      "Content-Type": "application/json",
+      ...(body instanceof FormData
+        ? {}
+        : { "Content-Type": "application/json" }),
       Authorization: "Bearer " + session.access_token,
     },
-    body: body ? JSON.stringify(body) : undefined,
+    body:
+      body instanceof FormData ? body : body ? JSON.stringify(body) : undefined,
   });
   const result = await response.json();
   if (!response.ok) throw Error(result.error || "Please retry.");

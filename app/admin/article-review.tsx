@@ -1,3 +1,4 @@
+import PrivatePhoto from "./private-photo";
 import { useState, useEffect } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Entry } from "./dashboard";
@@ -43,7 +44,10 @@ export default function ArticleReview({
       const result = await articles(db, "PATCH", { id, decision });
       if (result.entry) publish(result.entry);
       set((old) => old?.filter((row) => row.id !== id));
-      tell(result.entry ? "Approved and published." : "Submission rejected.");
+      tell(
+        result.warning ||
+          (result.entry ? "Approved and published." : "Submission rejected."),
+      );
       reload((v) => v + 1);
     } catch (e) {
       tell(e instanceof Error ? e.message : "Review failed.");
@@ -76,9 +80,36 @@ export default function ArticleReview({
             </small>
             <h3>{r.title}</h3>By {r.author}
           </summary>
-          <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
-            {r.body}
-          </p>
+          {(r.images?.length
+            ? r.body?.split(/\[image:([1-6])\]/)
+            : [r.body]
+          )?.map((part, i) =>
+            i % 2 ? (
+              <PrivatePhoto
+                key={i}
+                db={db}
+                article
+                path={r.images![Number(part) - 1]}
+              />
+            ) : (
+              <p
+                key={i}
+                style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}
+              >
+                {part}
+              </p>
+            ),
+          )}
+          {r.live && (
+            <a
+              href={r.live}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{ overflowWrap: "anywhere" }}
+            >
+              View live project ↗ {r.live}
+            </a>
+          )}
           <div className="bar">
             <button
               disabled={busy}

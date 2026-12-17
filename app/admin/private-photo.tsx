@@ -5,9 +5,11 @@ import { mediaRequest } from "./uploader";
 export default function PrivatePhoto({
   db,
   path,
+  article = false,
 }: {
   db: SupabaseClient;
   path: string;
+  article?: boolean;
 }) {
   const [src, set] = useState("");
   useEffect(() => {
@@ -34,10 +36,22 @@ export default function PrivatePhoto({
     <p>Photo unavailable</p>
   ) : src ? (
     <div
-      className="avatar"
+      className={article ? "reviewImage" : "avatar"}
       role="img"
-      aria-label="Submitted profile picture"
-      style={{ backgroundImage: "url(" + src + ")" }}
+      aria-label={
+        article ? "Submitted article image" : "Submitted profile picture"
+      }
+      style={{
+        ...(article
+          ? {
+              height: 320,
+              backgroundSize: "contain",
+              backgroundPosition: "center",
+              backgroundRepeat: "no-repeat",
+            }
+          : {}),
+        backgroundImage: "url(" + src + ")",
+      }}
     />
   ) : (
     <span>Loading photo…</span>

@@ -81,3 +81,9 @@
 .writingRow {display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--edge);padding:18px 0;overflow-wrap:anywhere}
 .writingRow span {text-transform:capitalize}
 @media(max-width:650px){.myProfile .writing form {grid-template-columns:minmax(0,1fr)}}
+
+.writing form > div {min-width:0}
+.writing input[type=file] {max-width:100%;font-size:14px}
+.writing input::file-selector-button,.writing form button[type=button] {cursor:pointer;color:var(--accent);margin:8px 14px 8px 0;font-weight:600}
+.writing form label {margin-block:10px}
+.writing form p {color:var(--muted);line-height:1.6}
