@@ -16,11 +16,32 @@ export const forms = [
   "contact",
   "submit",
 ];
+export const collections: Record<
+  string,
+  { source: string; tag: RegExp; empty: string }
+> = {
+  recaps: {
+    source: "blog",
+    tag: /^(event[ -])?recaps?$/i,
+    empty: "No event recaps yet.",
+  },
+  "ship-log": {
+    source: "blog",
+    tag: /^ship[ -]?logs?$/i,
+    empty: "No ship log entries yet.",
+  },
+  challenges: {
+    source: "opportunities",
+    tag: /^challenges?$/i,
+    empty: "No challenges yet.",
+  },
+};
 export const pages = [
   "",
   ...nav.slice(1).map((x) => x.toLowerCase()),
   ...forms,
   "blog",
+  ...Object.keys(collections),
   "privacy",
   "code-of-conduct",
 ];
@@ -50,6 +71,9 @@ export const titles: Record<string, string> = {
   gallery: "You had to be there.",
   opportunities: "Your next opportunity might be closer than you think.",
   blog: "Community articles",
+  recaps: "Recaps",
+  "ship-log": "Ship log",
+  challenges: "Challenges",
 };
 export type Item = {
   kind: string;

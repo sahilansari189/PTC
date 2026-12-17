@@ -22,7 +22,7 @@ import {
   MessageCircle,
 } from "lucide-react";
 import {
-  nav,
+  collections,
   pages,
   hasDetail,
   Item,
@@ -30,7 +30,7 @@ import {
   directory,
   socialUrl,
 } from "./data";
-const route = (n: string) => (n === "Home" ? "/" : "/" + n.toLowerCase());
+import Navigation from "./navigation";
 import { createContext, useContext } from "react";
 const Catalog = createContext<Item[]>([]);
 export function Shell({
@@ -83,21 +83,11 @@ export function Shell({
             </span>
           </Link>
           <nav id="mainNav" aria-label="Main" className={menu ? "show" : ""}>
-            {nav.map((n) => (
-              <Link
-                key={n}
-                onClick={() => open(false)}
-                aria-current={
-                  path === route(n) || path.startsWith(route(n) + "/")
-                    ? "page"
-                    : undefined
-                }
-                href={route(n)}
-              >
-                {n}
-                <ArrowUpRight aria-hidden="true" />
-              </Link>
-            ))}
+            <Navigation
+              key={path + String(menu)}
+              path={path}
+              close={() => open(false)}
+            />
             <button className="menuTheme" onClick={() => toggle(!light)}>
               {light ? <Moon /> : <Sun />} Use {light ? "dark" : "light"} theme
             </button>
@@ -271,6 +261,7 @@ export function Board({ kind, item }: { kind: string; item?: Item }) {
     save(k, a.includes(id) ? a.filter((x) => x !== id) : a.concat(id));
     window.dispatchEvent(new Event("sync"));
   }
+  const collection = collections[kind];
   const pool = item
     ? [item]
     : gallery
@@ -278,7 +269,10 @@ export function Board({ kind, item }: { kind: string; item?: Item }) {
       : items.filter((x) =>
           feed
             ? ["blog", "projects", "opportunities"].includes(x.kind)
-            : x.kind === kind,
+            : collection
+              ? x.kind === collection.source &&
+                collection.tag.test(x.tag.trim())
+              : x.kind === kind,
         );
   const tabs = feed
     ? [
@@ -383,12 +377,12 @@ export function Board({ kind, item }: { kind: string; item?: Item }) {
       data-detail={item ? "true" : undefined}
     >
       <small>
-        {"//"} {kind}
+        {"//"} {kind.replaceAll("-", " ")}
       </small>
       <h2>{item?.name || titles[kind]}</h2>
       {events && <p>Meet the people behind the usernames.</p>}
       <div className={feed ? "feed" : ""}>
-        {!item && !homeGallery && (
+        {!item && !homeGallery && (!collection || pool.length > 0) && (
           <details open>
             <summary>Filters</summary>
             <input
@@ -421,7 +415,8 @@ export function Board({ kind, item }: { kind: string; item?: Item }) {
                       ? "No matching entries."
                       : feed
                         ? "No community posts yet."
-                        : emptyMessages[kind as keyof typeof emptyMessages]}
+                        : (collection?.empty ??
+                          emptyMessages[kind as keyof typeof emptyMessages])}
             </p>
           )}
           {(homeEvents ? list.slice(0, 3) : list).map((x) => {

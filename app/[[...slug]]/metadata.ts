@@ -3,6 +3,9 @@ import { catalog } from "../database";
 import { hasDetail } from "../data";
 
 const descriptions: Record<string, [string, string]> = {
+  recaps: ["Recaps", "What was said at each Prayagraj Tech Community event."],
+  "ship-log": ["Ship log", "What local builders built, broke and learned."],
+  challenges: ["Challenges", "Community challenges, themes and deadlines."],
   events: [
     "Events",
     "Find upcoming tech meetups in Prayagraj and browse past events, hosts, venues and photos.",
