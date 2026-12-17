@@ -88,7 +88,7 @@
 }
 .activities h3 {color:var(--fg);font-size:clamp(21px,1.8vw,32px);margin:34px 0 9px}
 .activities article small {display:flex;justify-content:space-between;align-items:center;color:inherit}
-.activities article small span {font:32px/1 "Geist Variable",sans-serif;color:var(--accent)}
+.activities article small svg {width:50px;height:auto;color:var(--accent)}
 .homePage .activities article:is(:first-child,:nth-child(7)) {
   --fg:#141119;
   --accent:#141119;
@@ -164,15 +164,9 @@
   background:var(--surface);
   overflow:hidden;
 }
-.partners::before,.partners::after {
-  content:"";position:absolute;z-index:-1;
-  right:4%;bottom:0;width:31%;height:90%;
-  border-radius:50% 50% 0 0 / 55% 55% 0 0;
-  background:var(--dusk);
-}
-.partners::after {
-  height:46%;border-radius:0;
-  background:repeating-radial-gradient(ellipse at 50% 120%,var(--surface) 0 7px,transparent 8px 13px);
+.partnerSketch {
+  position:absolute;right:3%;top:50%;transform:translateY(-50%);
+  color:var(--accent);width:33%;height:auto;pointer-events:none;
 }
 .homePage .partners h2,.homePage .partners p {max-width:62%}
 .homePage .partners .btn {margin:4px 8px 4px 0;background:var(--bg);padding:12px 15px}
@@ -209,9 +203,7 @@
 .homeFooter small {justify-self:end}
 @media(max-width:1080px){
   .homePage .activities .cards {grid-template-columns:repeat(2,minmax(0,1fr))}
-  .homePage .partners::before,.homePage .partners::after {width:25%;height:60%;bottom:auto;top:0;border-radius:0 0 50% 50%}
-  .homePage .partners::after {height:30%;border-radius:0}
-  .homePage .partners p {max-width:68%}
+  .partnerSketch {top:24px;transform:none;width:32%}
 }
 @media(max-width:800px){
   .homePage .missionBlock,.homePage .peopleBlock,.homePage .listing,.homePage .join .wrap,.homeFooter {display:block}
@@ -221,10 +213,9 @@
   .homePage .listing > div {margin-top:24px}
   .homePage .listing > h2 {max-width:19ch}
   .homePage .partners .btn {font-size:13px;padding:11px 13px}
-  .homePage .partners::before,.homePage .partners::after {height:115px;width:25%}
-  .homePage .partners::after {height:62px}
+  .partnerSketch {position:static;width:min(76%,260px);margin:0 auto 16px;display:block}
   .homePage .partners p {max-width:none;font-size:16px}
-  .homePage .partners h2 {max-width:76%;font-size:clamp(27px,6vw,40px)}
+  .homePage .partners h2 {max-width:100%;font-size:clamp(27px,6vw,40px)}
   .homeFooter {padding:50px 0}
   .homeFooter > div {margin:32px 0;gap:14px 10px;font-size:13px}
   .homeFooter p {margin-bottom:12px}
@@ -234,7 +225,7 @@
   .homePage .activities .cards {gap:10px}
   .homePage .activities article {font-size:13px;padding:14px;border-radius:15px}
   .activities h3 {font-size:18px;margin:19px 0 8px}
-  .activities article small span {font-size:24px}
+  .activities article small svg {width:40px}
   .homePage .join form {grid-template-columns:minmax(0,1fr)}
   .homeFooter > div {grid-template-columns:repeat(2,minmax(0,1fr))}
 }

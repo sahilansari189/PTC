@@ -1,3 +1,4 @@
+import { ActivitySketch, PartnerSketch } from "../home-sketches";
 export { generateMetadata } from "./metadata";
 import Image from "next/image";
 import { mediaPath } from "../media";
@@ -203,7 +204,7 @@ export default async function Page({
           ].map((s, i) => (
             <article key={s} className={i === 0 || i === 4 ? "double" : ""}>
               <small>
-                0{i + 1} / <span>{"✳◈⌘✺⚛⚡☀⚙"[i]}</span>
+                0{i + 1} <ActivitySketch index={i} />
               </small>
               <h3>{s.split("|")[0]}</h3>
               {s.split("|")[1]}
@@ -217,6 +218,7 @@ export default async function Page({
         ),
       )}
       <section className="wrap partners">
+        <PartnerSketch />
         <h2>Let’s build the ecosystem together.</h2>
         <p>
           For companies, developer communities, universities, startups,
