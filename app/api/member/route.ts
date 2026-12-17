@@ -4,6 +4,7 @@ import { builderId } from "../submissions/review";
 import { maxBytes, mediaPath } from "../../media";
 import { optimize } from "../../photo";
 import { schema } from "../../schema";
+import { usernameIssue } from "../../username";
 import { z } from "zod";
 export const dynamic = "force-dynamic";
 const json = (data: unknown, status = 200) =>
@@ -21,6 +22,8 @@ const fields = schema
     linkedin: true,
   })
   .extend({
+    username: z.string().trim().toLowerCase().optional(),
+    previousSlug: z.string().optional(),
     showEmail: z.boolean(),
     open: z.boolean(),
     removeImage: z.boolean(),
@@ -98,7 +101,24 @@ async function handle(r: Request) {
     image: row.links.Image || "",
     showEmail: row.links.Email?.toLowerCase() === "mailto:" + email,
   });
-  if (r.method === "GET") return json({ ...view(profile), topic });
+  if (r.method === "GET") {
+    const candidate = new URL(r.url).searchParams
+      .get("username")
+      ?.trim()
+      .toLowerCase();
+    if (candidate === undefined) return json({ ...view(profile), topic });
+    if (candidate === profile.slug) return json({ available: true });
+    const issue = usernameIssue(candidate);
+    if (issue) return fail(issue);
+    const match = await server
+      .from("community_content")
+      .select("id")
+      .eq("kind", "builders")
+      .eq("slug", candidate)
+      .maybeSingle();
+    if (match.error) return unavailable();
+    return json({ available: !match.data });
+  }
   const size = Number(r.headers.get("content-length"));
   if (!size || size > maxBytes + 65536)
     return fail("Upload a picture up to 4 MB.", 413);
@@ -117,6 +137,13 @@ async function handle(r: Request) {
   const parsed = fields.safeParse(raw);
   if (!parsed.success) return fail(parsed.error.issues[0].message);
   const v = parsed.data;
+  const slug = v.username ?? profile.slug;
+  if (v.username !== undefined && v.previousSlug !== profile.slug)
+    return fail("Your profile URL changed. Refresh before saving.", 409);
+  if (slug !== profile.slug) {
+    const issue = usernameIssue(slug);
+    if (issue) return fail(issue);
+  }
   const phone = String(p.phone || "")
     .replace(/\D/g, "")
     .slice(-10);
@@ -169,6 +196,7 @@ async function handle(r: Request) {
   const saved = await server
     .from("community_content")
     .update({
+      slug,
       name: v.name,
       tag: v.role,
       body: v.interests,
@@ -176,6 +204,7 @@ async function handle(r: Request) {
       links,
     })
     .eq("id", builderId(registration.id))
+    .eq("slug", profile.slug)
     .eq("kind", "builders")
     .eq("profile_consent", true)
     .eq("published", true)
@@ -191,6 +220,8 @@ async function handle(r: Request) {
         .limit(1);
       if (!check.error && !check.data.length) await bucket.remove([key]);
     }
+    if (saved.error?.code === "23505")
+      return fail("That username is taken. Try another.", 409);
     return fail("Unable to save. Refresh your profile and try again.", 409);
   }
   if (

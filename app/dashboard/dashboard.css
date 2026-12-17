@@ -1,3 +1,5 @@
+.usernameField #usernameHelp {font-size:14px;line-height:1.55;color:var(--muted);overflow-wrap:anywhere}
+.usernameField [role=status] {color:var(--accent)}
 .myProfile {
   max-width: 1060px;
   min-height: 68vh;

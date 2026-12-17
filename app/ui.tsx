@@ -305,7 +305,7 @@ export function Board({ kind, item }: { kind: string; item?: Item }) {
   const count = (x: Item) => (x.votes ?? 0) + Number(votes.includes(x.path));
   const list = pool.filter(
     (x) =>
-      (x.name + x.body + x.tag + x.author)
+      (x.name + x.body + x.tag + x.author + (x.kind === "builders" ? " @" + x.path.split("/").pop() : ""))
         .toLowerCase()
         .includes(q.toLowerCase()) &&
       (!events ||
@@ -498,6 +498,7 @@ export function Board({ kind, item }: { kind: string; item?: Item }) {
                           )}
                         </h3>
                       )}
+                      {member && <div style={{color:"var(--muted)",overflowWrap:"anywhere"}}>@{id.split("/").pop()}</div>}
                       {(project || post) && (
                         <div>
                           {[x.author, x.date].filter(Boolean).join(" · ")}

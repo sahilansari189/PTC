@@ -1,6 +1,7 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
 import Writing from "./writing";
+import Username from "./username";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { ArrowUpRight, Save } from "lucide-react";
@@ -219,6 +220,8 @@ function Editor({ db, email }: { db: SupabaseClient; email: string }) {
             "profile",
             JSON.stringify({
               ...fields,
+              username: form.get("username"),
+              previousSlug: profile.slug,
               open: form.has("open"),
               showEmail: form.has("showEmail"),
               removeImage: form.has("removeImage"),
@@ -257,6 +260,7 @@ function Editor({ db, email }: { db: SupabaseClient; email: string }) {
           </p>
         </div>
         <fieldset disabled={busy}>
+          <Username db={db} current={profile.slug} />
           <label>
             Display name
             <input
