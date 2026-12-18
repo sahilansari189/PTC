@@ -152,9 +152,9 @@ try {
     ]),
     /Review registration/,
   );
-  const post = `insert into applications(payload) values ('{"type":"article","owner":"fixture"}')`;
+  const post = `insert into applications(payload) values ('{"type":"article","owner":"00000000-0000-4000-8000-000000000002","review":"pending","title":"Fixture article","author":"Fixture","body":"A synthetic article for testing.","tag":"Article","images":[]}')`;
   for (let i = 0; i < 10; i++) await db.exec(post);
-  await assert.rejects(db.exec(post), /Daily writing limit/);
+  await assert.rejects(db.exec(post), /Daily writing limit|Submission limit/);
   await db.exec(
     "reset role; insert into community_content(kind,slug,name,tag,body,published) values ('blog','tag-test','','Visible','',true),('blog','tag-draft','','Hidden','',false); set role anon;",
   );

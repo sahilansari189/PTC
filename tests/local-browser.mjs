@@ -266,7 +266,7 @@ export async function syntheticCatalog() {
       await db.exec(`reset role;
         insert into community_content(kind,slug,name,tag,body,published,created_at,links)
         select 'gallery','photo-'||i,'Photo '||i,'Local','',true,now()-i*interval '1 minute',
-        jsonb_build_object('Image','/api/media?key=gallery/'||lpad(i::text,36,'0')||'.webp')
+        jsonb_build_object('Image','/api/media?key=gallery/00000000-0000-4000-8000-'||lpad(i::text,12,'0')||'.webp')
         from generate_series(1,25) i; set role anon;`);
       await page.route("**/api/media?key=gallery/**", (route) =>
         route.fulfill({

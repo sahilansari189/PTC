@@ -4,6 +4,7 @@ import { articleLimit, maxBytes } from "../../media";
 import { optimize } from "../../photo";
 import { z } from "zod";
 import { database } from "../../database";
+import { reserveWriteBudget } from "../../write-budget";
 
 const article = z
   .object({
@@ -60,6 +61,9 @@ export async function POST(request: Request) {
       request.headers.get("content-type")?.startsWith("multipart/form-data")
     ) {
       const form = await request.formData();
+      if (form.getAll("payload").length !== 1 ||
+          [...form.keys()].some(key => !["payload", "image"].includes(key)))
+        return fail("Invalid submission.", 400);
       input = JSON.parse(String(form.get("payload")));
       const parts = form.getAll("image");
       if (!parts.every((part) => part instanceof File))
@@ -93,6 +97,12 @@ export async function POST(request: Request) {
       );
   }
   const { db, owner } = auth;
+  const budget = await reserveWriteBudget(db, "article", owner);
+  if (budget) return budget;
+  if (files.length) {
+    const mediaBudget = await reserveWriteBudget(db, "media", owner, files.length * maxBytes);
+    if (mediaBudget) return mediaBudget;
+  }
   const { count, error } = await db
     .from("applications")
     .select("id", { head: true, count: "exact" })
@@ -179,6 +189,8 @@ export async function PATCH(request: Request) {
   if (!parsed.success) return fail("Invalid decision.", 400);
   const { db } = auth,
     { id, decision } = parsed.data;
+  const budget = await reserveWriteBudget(db, "review", auth.owner);
+  if (budget) return budget;
   const { data: row, error } = await db
     .from("applications")
     .select("payload,created_at")

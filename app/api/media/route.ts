@@ -4,31 +4,34 @@ import {
   articleLimit,
   photoKey,
   mediaLabels,
-  mediaPath,
+  storageKey,
   maxBytes,
 } from "../../media";
 import { optimize } from "../../photo";
+import { reserveWriteBudget } from "../../write-budget";
 export const dynamic = "force-dynamic";
-const fail = (status: number) => new Response(null, { status });
+const fail = (status: number) => new Response(null, { status, headers: {
+  "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff",
+} });
 async function authorized(r: Request) {
   const auth = database("read"),
     server = database("submit");
   const token = r.headers.get("authorization")?.match(/^Bearer (\S+)$/)?.[1];
-  if (!token || !auth || !server) return false;
+  if (!token || !auth || !server) return null;
   const {
     data: { user },
   } = await auth.auth.getUser(token);
-  if (!user) return false;
+  if (!user?.email_confirmed_at) return null;
   const { data } = await server
     .from("content_admins")
     .select("user_id")
     .eq("user_id", user.id)
     .maybeSingle();
-  return !!data;
+  return data ? user.id : null;
 }
 function path(r: Request) {
-  const key = new URL(r.url).searchParams.get("key");
-  return key && mediaPath.test("/api/media?key=" + key) ? key : null;
+  const params = new URL(r.url).searchParams;
+  return params.size === 1 ? storageKey(params.get("key")) : null;
 }
 export async function GET(r: Request) {
   const key = path(r),
@@ -57,7 +60,8 @@ export async function GET(r: Request) {
   });
 }
 export async function POST(r: Request) {
-  if (!(await authorized(r))) return fail(403);
+  const actor = await authorized(r);
+  if (!actor) return fail(403);
   const kind = new URL(r.url).searchParams.get("kind") || "";
   if (!Object.hasOwn(mediaLabels, kind)) return fail(400);
   const bounded = await boundedBody(r, maxBytes, ["image"]);
@@ -65,6 +69,8 @@ export async function POST(r: Request) {
   r = bounded;
   const size = Number(r.headers.get("content-length"));
   if (!size || size > maxBytes) return fail(413);
+  const budget = await reserveWriteBudget(database("submit")!, "media", actor, maxBytes);
+  if (budget) return budget;
   let image: Buffer;
   try {
     image = await optimize(
@@ -93,6 +99,18 @@ export async function DELETE(r: Request) {
     .limit(1);
   if (error) return fail(503);
   if (data.length) return fail(409);
+  const url = "/api/media?key=" + key;
+  const pending = key.startsWith("blog/")
+    ? await server.from("applications").select("id")
+        .eq("payload->>type", "article")
+        .in("payload->>review", ["pending", "publishing"])
+        .contains("payload", { images: [url] }).limit(1)
+    : key.startsWith("builders/")
+      ? await server.from("applications").select("id")
+          .eq("payload->>type", "join").eq("payload->>photo", url).limit(1)
+      : null;
+  if (pending?.error) return fail(503);
+  if (pending?.data?.length) return fail(409);
   const result = await server.storage.from("ptc-media").remove([key]);
   return fail(result.error ? 502 : 204);
 }

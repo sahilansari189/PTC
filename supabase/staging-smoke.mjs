@@ -40,10 +40,10 @@ export async function smoke(db, url, pub, secret) {
     );
     return { Authorization: "Bearer " + session.access_token };
   }
-  async function call(path, headers = {}, body) {
+  async function call(path, headers = {}, body, method = body ? "POST" : "GET") {
     const r = await fetch(origin + path, {
       headers,
-      method: body ? "POST" : "GET",
+      method,
       body,
       redirect: "error",
       signal: AbortSignal.timeout(30000),
@@ -230,6 +230,28 @@ export async function smoke(db, url, pub, secret) {
     );
     check((await rows()).length === 1, "duplicate");
     console.log("Edits, privacy, links, revocation and restoration passed");
+    step = "article submission";
+    const title = "Staging article " + run;
+    const article = new FormData();
+    article.set("payload", JSON.stringify({
+      title, author: "Staging Member", tag: "Article",
+      body: "Synthetic staging article. [image:1]",
+    }));
+    article.set("image", new Blob([photo], { type:"image/jpeg" }), "fixture.jpg");
+    await call("/api/articles", member, article);
+    const own = await (await call("/api/articles", member)).json();
+    const submitted = own.find(item => item.title === title);
+    check(submitted?.review === "pending", "article missing");
+    const queue = await (await call("/api/articles?review=1", admin)).json();
+    const waiting = queue.find(item => item.id === submitted.id);
+    check(waiting?.images?.length === 1, "attachment missing");
+    const result = await (await call("/api/articles", {
+      ...admin, "Content-Type": "application/json",
+    }, JSON.stringify({ id:submitted.id, decision:"approve" }), "PATCH")).json();
+    check(result.review === "approved" && result.entry?.published, "publication missing");
+    check((await (await call("/blog/" + result.entry.slug)).text()).includes(title), "article not visible");
+    check((await call(waiting.images[0])).headers.get("content-type")?.includes("webp"), "article image");
+    console.log("Article submission, moderation, publication and image passed");
   } finally {
     if (child && child.exitCode === null) child.kill();
     const failed = [];
@@ -264,6 +286,22 @@ export async function smoke(db, url, pub, secret) {
         );
       }
       check(!(await rows()).length, "registration remains");
+    });
+    if (accounts[1]) await clean("articles", async () => {
+      const articleRows = () => db.from("applications").select("id,payload")
+        .eq("payload->>type", "article").eq("payload->>owner", accounts[1]);
+      for (const row of ok(await articleRows())) {
+        ok(await db.from("community_content").delete().eq("id", row.id));
+        for (const image of row.payload.images || []) {
+          const key = image.split("?key=")[1];
+          check(/^blog\/[a-f0-9-]+\.webp$/.test(key), "article image reference");
+          ok(await db.storage.from("ptc-media").remove([key]));
+          check(!ok(await db.storage.from("ptc-media").list("blog", { search:key.split("/")[1] })).length, "article image remains");
+        }
+        ok(await db.from("applications").delete().eq("id", row.id));
+        check(!ok(await db.from("community_content").select("id").eq("id", row.id)).length, "article remains");
+      }
+      check(!ok(await articleRows()).length, "article submissions remain");
     });
     for (const id of accounts)
       await clean("account", async () => {

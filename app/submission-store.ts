@@ -1,8 +1,10 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { storageKey } from "./media";
 
 export async function discardDraftFiles(db: SupabaseClient, keys: string[]) {
   if (!keys.length) return true;
+  if (!keys.every((key) => storageKey(key))) return false;
   const { error } = await db.storage.from("ptc-media").remove(keys);
   if (!error) return true;
   await recordRecovery(db, keys);

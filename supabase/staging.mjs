@@ -50,6 +50,39 @@ console.log(
   "Staging public boards, administrator directory and private media configuration verified.",
 );
 if (process.argv.includes("--check")) process.exit(0);
+if (process.argv.includes("--usage")) {
+  const maximum = process.argv.find(arg => arg.startsWith("--max-bytes="));
+  const limit = maximum ? Number(maximum.slice("--max-bytes=".length)) : null;
+  if (limit !== null && (!Number.isSafeInteger(limit) || limit <= 0))
+    throw Error("Provide a positive integer storage budget in bytes.");
+  const { storageKey } = await import("../app/media.ts");
+  const bucket = db.storage.from("ptc-media");
+  const pending = [""];
+  let objects = 0, bytes = 0, legacy = 0, unknownSize = 0;
+  while (pending.length) {
+    const folder = pending.pop();
+    for (let offset = 0;; offset += 100) {
+      const result = await bucket.list(folder, { limit:100, offset, sortBy:{ column:"name", order:"asc" } });
+      if (result.error) throw Error("Storage inventory unavailable");
+      for (const item of result.data) {
+        const key = folder ? folder + "/" + item.name : item.name;
+        if (item.id === null) {
+          pending.push(key);
+          continue;
+        }
+        objects++;
+        if (!storageKey(key)) legacy++;
+        const size = item.metadata?.size;
+        if (typeof size === "number" && Number.isFinite(size) && size >= 0) bytes += size;
+        else unknownSize++;
+      }
+      if (result.data.length < 100) break;
+    }
+  }
+  const withinLimit = limit === null ? null : unknownSize === 0 && bytes <= limit;
+  console.log(JSON.stringify({ objects, bytes, legacy, unknownSize, limit, withinLimit }));
+  process.exit(withinLimit === false ? 2 : 0);
+}
 if (process.argv.includes("--smoke")) {
   const { smoke } = await import("./staging-smoke.mjs");
   await smoke(db, url, pub, secret);

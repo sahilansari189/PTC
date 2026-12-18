@@ -7,6 +7,7 @@ import { optimize } from "../../photo";
 import { schema } from "../../schema";
 import { usernameIssue } from "../../username";
 import { z } from "zod";
+import { reserveWriteBudget } from "../../write-budget";
 export const dynamic = "force-dynamic";
 const json = (data: unknown, status = 200) =>
   Response.json(data, {
@@ -130,7 +131,8 @@ async function handle(r: Request) {
   const form = await r.formData().catch(() => null);
   if (
     !form ||
-    Array.from(form.keys()).some((k) => !["profile", "photo"].includes(k))
+    Array.from(form.keys()).some((k) => !["profile", "photo"].includes(k)) ||
+    form.getAll("profile").length !== 1 || form.getAll("photo").length > 1
   )
     return fail("Invalid request.");
   let raw: unknown;
@@ -140,7 +142,7 @@ async function handle(r: Request) {
     return fail("Invalid profile.");
   }
   const parsed = fields.safeParse(raw);
-  if (!parsed.success) return fail(parsed.error.issues[0].message);
+  if (!parsed.success) return fail("Check your profile fields.");
   const v = parsed.data;
   const slug = v.username ?? profile.slug;
   if (v.username !== undefined && v.previousSlug !== profile.slug)
@@ -184,6 +186,8 @@ async function handle(r: Request) {
   if (file !== null) {
     if (!(file instanceof File) || file.size > maxBytes)
       return fail("Choose an image up to 4 MB.");
+    const budget = await reserveWriteBudget(server, "media", user.id, maxBytes);
+    if (budget) return budget;
     let photo: Buffer;
     try {
       photo = await optimize(Buffer.from(await file.arrayBuffer()), 800);

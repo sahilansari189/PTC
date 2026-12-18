@@ -6,7 +6,11 @@ export const mediaLabels: Record<string, string> = {
   gallery: "Gallery photo",
 };
 export const mediaPath =
-  /^\/api\/media\?key=(events|organisers|builders|projects|gallery|blog)\/[0-9a-f-]{36}\.webp$/;
+  /^\/api\/media\?key=(events|organisers|builders|projects|gallery|blog)\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.webp$(?![\s\S])/;
+export function storageKey(value: unknown): string | null {
+  return typeof value === "string" && mediaPath.test("/api/media?key=" + value)
+    ? value : null;
+}
 export const maxBytes = 4 * 1024 * 1024;
 export function photoKey(url: string) {
   return "photo_" + url.split("/").pop()!.split(".")[0].replaceAll("-", "");

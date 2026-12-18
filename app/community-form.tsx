@@ -112,7 +112,9 @@ function Fields({ type, email }: { type: string; email?: string }) {
                 event?.target as HTMLFormElement
               )?.querySelector<HTMLInputElement>("input[type=file]")
                 ?.files?.[0];
-              const payload = JSON.stringify({
+              const payload = JSON.stringify(type === "contact" ? {
+                type: "contact", name: data.name, email: data.email, interests: data.interests,
+              } : {
                 ...data,
                 showEmail: !!(visible && data.showEmail),
               });
@@ -151,10 +153,10 @@ function Fields({ type, email }: { type: string; email?: string }) {
               set(
                 r.status === 201
                   ? type === "join"
-                    ? "Registration saved. Sign in and open your dashboard to verify your registration before approval. WhatsApp stays private."
-                    : "Submission received."
+                    ? "Thank you. Sign in and open your dashboard to check your registration before approval. WhatsApp stays private."
+                    : "Thank you. Eligible submissions will be reviewed."
                   : r.status === 503
-                    ? "Submissions are offline. Nothing was saved."
+                    ? "Unable to confirm the submission. Please check with the organizers before retrying."
                     : "Submission failed. Please try again.",
               );
             } catch {

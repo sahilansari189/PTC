@@ -5,6 +5,7 @@ import { notifyInbox, notifyMember } from "../../member-events";
 import { maxBytes } from "../../media";
 import { contactSchema, submissionSchema } from "../../schema";
 import { database } from "../../database";
+import { reserveWriteBudget } from "../../write-budget";
 export async function POST(r: Request) {
   const bounded = await boundedBody(r, maxBytes + 65536, ["form", "json"]);
   if (bounded instanceof Response) return bounded;
@@ -19,6 +20,9 @@ export async function POST(r: Request) {
   try {
     if (multipart) {
       const form = await r.formData();
+      if (form.getAll("payload").length !== 1 || form.getAll("photo").length > 1 ||
+          [...form.keys()].some(key => !["payload", "photo"].includes(key)))
+        return new Response(null, { status: 400 });
       raw = JSON.parse(String(form.get("payload")));
       file = form.get("photo");
     } else raw = await r.json();
@@ -33,6 +37,8 @@ export async function POST(r: Request) {
   if (!data.success) return new Response(null, { status: 400 });
   const db = database("submit");
   if (!db) return new Response(null, { status: 503 });
+  const budget = await reserveWriteBudget(db, "form", null);
+  if (budget) return budget;
 
   let key = "";
   if (file !== null) {
@@ -43,6 +49,8 @@ export async function POST(r: Request) {
     )
       return new Response(null, { status: 400 });
     if (file.size > maxBytes) return new Response(null, { status: 413 });
+    const mediaBudget = await reserveWriteBudget(db, "media", null, maxBytes);
+    if (mediaBudget) return mediaBudget;
     let photo: Buffer;
     try {
       photo = await optimize(Buffer.from(await file.arrayBuffer()), 800);
@@ -59,8 +67,8 @@ export async function POST(r: Request) {
     ? { ...data.data, photo: "/api/media?key=" + key }
     : data.data;
   const error = await storeSubmission(db, payload, key ? [key] : []);
-  if (error?.code === "PT409") return new Response(null, { status: 409 });
-  if (error?.code === "PT429") return new Response(null, { status: 429 });
+  if (error?.code === "PT409" || error?.code === "PT429")
+    return new Response(null, { status: 201, headers: { "Cache-Control": "private, no-store" } });
   if (error)
     console.error("application.insert", {
       code: error.code,
@@ -71,5 +79,6 @@ export async function POST(r: Request) {
       notifyInbox(db, payload.type),
       payload.type === "join" && notifyMember(db, payload.email),
     ]);
-  return new Response(null, { status: error ? 500 : 201 });
+  return new Response(null, { status: error ? 503 : 201,
+    headers: { "Cache-Control": "private, no-store" } });
 }

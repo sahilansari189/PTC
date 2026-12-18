@@ -2,15 +2,15 @@ import { z } from "zod";
 import { forms } from "./data";
 const required = z.string().trim().min(2).max(3000);
 const url = z
-  .union([z.literal(""), z.url({ protocol: /^https?$/ })])
+  .union([z.literal(""), z.url({ protocol: /^https?$/ }).max(2048)])
   .optional();
 export const schema = z.object({
   type: z.enum(forms),
   name: required,
-  email: z.email(),
+  email: z.email().max(254),
   role: z.string().trim().max(3000),
   interests: required,
-  company: z.string().optional(),
+  company: z.string().max(3000).optional(),
   phone: z
     .string()
     .regex(/^$|^\+?[0-9 -]{8,18}$/)
@@ -32,7 +32,7 @@ export const schema = z.object({
   speaker: z.boolean(),
   consent: z.boolean(),
   public: z.boolean(),
-});
+}).strict();
 export const submissionSchema = schema.superRefine((value, ctx) => {
   if (value.type === "contact") return;
   if (value.role.length < 2)
@@ -50,5 +50,5 @@ export const submissionSchema = schema.superRefine((value, ctx) => {
 });
 export const contactSchema = schema
   .pick({ name: true, email: true, interests: true })
-  .extend({ type: z.literal("contact") });
+  .extend({ type: z.literal("contact") }).strict();
 export type Submission = z.infer<typeof schema>;

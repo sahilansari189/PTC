@@ -8,7 +8,7 @@ import { builderId, review } from "../app/api/submissions/review.ts";
 import { createClient } from "@supabase/supabase-js";
 const origin = "http://127.0.0.1:3227",
   url = "http://127.0.0.1:3228";
-let payload, image, profile, recovery, uncertain;
+let payload, image, profile, recovery, uncertain, budgetDenied, submissionCode;
 let storageDeletes = 0;
 const catalog = await syntheticCatalog();
 const mock = createServer(async (req, res) => {
@@ -20,6 +20,7 @@ const mock = createServer(async (req, res) => {
   if(path.endsWith("/rpc/home_boards") || path.endsWith("/rpc/board_page")){
     return res.end(JSON.stringify(await catalog.rpc(path,JSON.parse(body.toString()||"{}"))));
   }
+  if (path.endsWith("/rpc/reserve_write_budget")) return res.end(budgetDenied ? "false" : "true");
   if (path.endsWith("/rpc/review_membership")) {
     const input = JSON.parse(body);
     assert.equal(input.actor, process.env.INBOX_ADMIN_ID);
@@ -42,6 +43,10 @@ const mock = createServer(async (req, res) => {
   }
   if (path.endsWith("/applications")) {
     if (req.method === "POST") {
+      if (submissionCode) {
+        res.statusCode = 400;
+        return res.end(JSON.stringify({ code: submissionCode, message: "Fixture rejection" }));
+      }
       if (uncertain) {
         res.statusCode = 503;
         return res.end(JSON.stringify({ message: "fixture unavailable" }));
@@ -129,13 +134,28 @@ try {
   await p.locator('[name="interests"]').fill("Privacy request");
   assert.equal(await p.locator('[name="consent"],[name="role"]').count(), 0);
   await p.getByRole("button", { name: /Send/ }).click();
-  await p.getByText("Submission received.").waitFor();
+  await p.getByText("Thank you. Eligible submissions will be reviewed.").waitFor();
   assert.deepEqual(Object.keys(payload).sort(), [
     "email",
     "interests",
     "name",
     "type",
   ]);
+  const contactRequest = (data) => fetch(origin + "/api/apply", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data),
+  });
+  const contact = { type:"contact", name:"Local Test", email:"contact@example.invalid", interests:"Privacy request" };
+  assert.equal((await contactRequest({...contact, unexpected:true})).status,400);
+  budgetDenied = true;
+  assert.equal((await contactRequest(contact)).status,429);
+  budgetDenied = false;
+  for (const code of ["PT409","PT429"]) {
+    submissionCode = code;
+    const response = await contactRequest(contact);
+    assert.equal(response.status,201);
+    assert.equal(await response.text(),"");
+  }
+  submissionCode = undefined;
   for (const width of [320, 390, 768, 1440]) {
     await p.setViewportSize({ width, height: 840 });
     assert(
@@ -171,7 +191,7 @@ try {
   for (const k of ["consent", "public", "showEmail"])
     await p.locator("[name=" + k + "]").check();
   await p.getByRole("button", { name: /Count Me In/ }).click();
-  await p.getByText(/Registration saved/).waitFor();
+  await p.getByText(/Thank you. Sign in and open your dashboard/).waitFor();
   assert.equal(image.subarray(8, 12).toString(), "WEBP");
   assert.equal((await fetch(origin + payload.photo)).status, 404);
   process.env.INBOX_ADMIN_ID = crypto.randomUUID();
@@ -219,7 +239,7 @@ try {
     method: "POST",
     body: upload,
   });
-  assert.equal(failed.status, 500);
+  assert.equal(failed.status, 503);
   assert.ok(recovery.application_id);
   assert.equal(recovery.object_keys.length, 1);
   assert.equal(storageDeletes, 0);

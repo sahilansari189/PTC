@@ -4,6 +4,7 @@ import { inboxTopic, notifyInbox, notifyMember } from "../../member-events";
 import { z } from "zod";
 import { database } from "../../database";
 import { forms } from "../../data";
+import { reserveWriteBudget } from "../../write-budget";
 export const dynamic = "force-dynamic";
 async function authorize(r: Request) {
   const token = r.headers.get("authorization")?.match(/^Bearer (\S+)$/)?.[1];
@@ -89,6 +90,8 @@ export async function POST(r: Request) {
   const bounded = await boundedBody(r, 4096, ["json"]);
   if (bounded instanceof Response) return bounded;
   r = bounded;
+  const budget = await reserveWriteBudget(server, "review", process.env.INBOX_ADMIN_ID!);
+  if (budget) return budget;
   const parsed = z
     .object({ id: z.uuid(), decision: z.enum(["approve", "reject", "revoke", "restore"]) })
     .strict()
