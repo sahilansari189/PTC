@@ -16,7 +16,7 @@ const fail = (error: string, status = 400) => json({ error }, status);
 const fields = schema
   .pick({
     name: true,
-    role: true,
+
     interests: true,
     github: true,
     linkedin: true,
@@ -24,6 +24,7 @@ const fields = schema
   .extend({
     username: z.string().trim().toLowerCase().optional(),
     previousSlug: z.string().optional(),
+    role: z.string().trim().min(2).max(160),
     showEmail: z.boolean(),
     open: z.boolean(),
     removeImage: z.boolean(),
@@ -43,43 +44,38 @@ async function handle(r: Request) {
   if (!user?.email || !user.email_confirmed_at)
     return fail("Confirm your email and sign in again.", 403);
   const email = user.email.toLowerCase();
-  const topic = memberTopic(email);
-  const matches = await server
+
+  const link = await server.rpc("resolve_registration", { member: user.id });
+  if (link.error)
+    return link.error.code === "PT409"
+      ? fail("Registration needs organizer review.", 409)
+      : unavailable();
+  if (!link.data)
+    return r.method === "GET"
+      ? json({ status: "unregistered", topic: memberTopic(email) })
+      : fail("No linked profile.", 403);
+  const { data: registration, error: lookupError } = await server
     .from("applications")
     .select("id,payload")
+    .eq("id", link.data)
     .eq("payload->>type", "join")
-    .ilike("payload->>email", email.replace(/[\\%_]/g, "\\$&"))
-    .order("created_at", { ascending: false })
-    .limit(21);
-  if (matches.error) return unavailable();
-  const records = matches.data.filter(
-    (a) => a.payload.email?.toLowerCase() === email,
-  );
-  if (!records.length)
-    return r.method === "GET"
-      ? json({ status: "unregistered", topic })
-      : fail("No linked profile.", 403);
-  const ids = records.map((a) => builderId(a.id));
+    .single();
+  if (lookupError || !registration) return unavailable();
+  const ids = [builderId(registration.id)];
   const profiles = await server
     .from("community_content")
     .select("id,name,tag,body,slug,links,open,published,profile_consent")
     .eq("kind", "builders")
     .in("id", ids);
   if (profiles.error) return unavailable();
-  if (profiles.data.length > 1 || matches.data.length > 20)
-    return fail(
-      "Multiple registrations need review. Contact an organizer.",
-      409,
-    );
   const profile = profiles.data[0];
-  const registration =
-    records.find((a) => builderId(a.id) === profile?.id) ?? records[0];
   const p = registration.payload;
+  const linkedTopic = memberTopic(p.email);
   if (!p.public || !profile || !profile.profile_consent || !profile.published) {
     if (r.method !== "GET")
       return fail("Only published profiles can be edited.", 403);
     return json({
-      topic,
+      topic: linkedTopic,
       status: !p.public
         ? "private"
         : profile
@@ -106,18 +102,20 @@ async function handle(r: Request) {
       .get("username")
       ?.trim()
       .toLowerCase();
-    if (candidate === undefined) return json({ ...view(profile), topic });
+    if (candidate === undefined)
+      return json({ ...view(profile), topic: linkedTopic });
     if (candidate === profile.slug) return json({ available: true });
     const issue = usernameIssue(candidate);
     if (issue) return fail(issue);
     const match = await server
-      .from("community_content")
-      .select("id")
-      .eq("kind", "builders")
+      .from("builder_aliases")
+      .select("builder_id")
       .eq("slug", candidate)
       .maybeSingle();
     if (match.error) return unavailable();
-    return json({ available: !match.data });
+    return json({
+      available: !match.data || match.data.builder_id === profile.id,
+    });
   }
   const size = Number(r.headers.get("content-length"));
   if (!size || size > maxBytes + 65536)

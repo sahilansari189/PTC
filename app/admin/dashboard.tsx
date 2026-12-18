@@ -1,11 +1,18 @@
 "use client";
+import { istInput, schedule } from "../events";
 import BrandIcon from "../brand";
 import { socialUrl } from "../data";
 import GalleryPicker from "./gallery-picker";
 import ArticleReview from "./article-review";
 import Inbox, { useInboxUpdates } from "./inbox";
 import Uploader, { cleanup, mediaRequest } from "./uploader";
-import { articlePhotos, eventPhotos, photoKey, mediaLabels, mediaPath } from "../media";
+import {
+  articlePhotos,
+  eventPhotos,
+  photoKey,
+  mediaLabels,
+  mediaPath,
+} from "../media";
 import Link from "next/link";
 import { createClient } from "@supabase/supabase-js";
 import {
@@ -41,6 +48,8 @@ export type Entry = {
   slug: string;
   tag: string;
   body: string;
+  starts_at?: string | null;
+  ends_at?: string | null;
   date: string | null;
   author: string;
   venue: string;
@@ -172,7 +181,9 @@ export default function Dashboard({
     select(row);
     link(
       Object.entries(row?.links ?? {}).filter(
-        ([n, v]) => !articlePhotos({[n]:v})[n] && (!mediaPath.test(v) || (n !== "Image" && n !== photoKey(v))),
+        ([n, v]) =>
+          !articlePhotos({ [n]: v })[n] &&
+          (!mediaPath.test(v) || (n !== "Image" && n !== photoKey(v))),
       ),
     );
     reset((x) => x + 1);
@@ -308,13 +319,17 @@ export default function Dashboard({
         tag: organiser ? "Organiser" : social ? "Community link" : get("tag"),
         author: get("author"),
         date: get("date") || null,
+        ...(event ? schedule(get("date"), get("start"), get("end")) : {}),
         venue: get("venue"),
         online: form.has("online"),
         featured: form.has("featured"),
         open: form.has("open"),
         published: form.has("published"),
         profile_consent: form.has("profile_consent"),
-        links: { ...Object.fromEntries(pairs), ...articlePhotos(edit?.links ?? {}) },
+        links: {
+          ...Object.fromEntries(pairs),
+          ...articlePhotos(edit?.links ?? {}),
+        },
       };
       const file = form.get("media"),
         oldImage = edit?.links.Image;
@@ -399,9 +414,11 @@ export default function Dashboard({
         throw new Error("Delete failed. Check permissions and try again.");
       load((old) => old.filter((r) => r.id !== row.id));
       const warnings = await Promise.all(
-        [deleted.links.Image, ...eventPhotos(deleted.links), ...Object.values(articlePhotos(deleted.links))].map((url) =>
-          cleanup(db, url),
-        ),
+        [
+          deleted.links.Image,
+          ...eventPhotos(deleted.links),
+          ...Object.values(articlePhotos(deleted.links)),
+        ].map((url) => cleanup(db, url)),
       );
       notify("Entry deleted." + warnings.join(""));
     });
@@ -725,6 +742,27 @@ export default function Dashboard({
                           required={event}
                         />
                       </label>
+                      {event && (
+                        <>
+                          <label>
+                            Start time (IST)
+                            <input
+                              type="time"
+                              name="start"
+                              defaultValue={istInput(edit?.starts_at).slice(11)}
+                            />
+                          </label>
+                          <label>
+                            End date and time (IST)
+                            <input
+                              type="datetime-local"
+                              name="end"
+                              defaultValue={istInput(edit?.ends_at)}
+                            />
+                          </label>
+                          <p>Leave both blank for a date-only event.</p>
+                        </>
+                      )}
                       <label>
                         Author
                         <input name="author" defaultValue={edit?.author} />

@@ -1,5 +1,5 @@
 import { PGlite } from "@electric-sql/pglite";
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import assert from "node:assert/strict";
 const db = new PGlite();
 try {
@@ -31,7 +31,7 @@ try {
   }
 
   await db.exec(
-    "create schema auth;create table auth.users(id uuid primary key); create function auth.uid() returns uuid language sql stable as $$ select current_setting('request.jwt.claim.sub',true)::uuid $$; grant usage on schema auth to authenticated;",
+    "create schema auth;create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz); create function auth.uid() returns uuid language sql stable as $$ select current_setting('request.jwt.claim.sub',true)::uuid $$; grant usage on schema auth to authenticated;",
   );
   await db.exec(
     await readFile(
@@ -102,8 +102,110 @@ try {
     (await db.query("select slug from community_content")).rows,
     [{ slug: "c" }],
   );
-  console.log("Migration and access policies passed");
+  await db.exec("reset role");
+  const dir = new URL("./migrations/", import.meta.url);
+  for (const file of (await readdir(dir))
+    .filter((f) => f.endsWith(".sql") && f > "202612150002_admin.sql")
+    .sort()) {
+    await db.exec(await readFile(new URL(file, dir), "utf8"));
+  }
+  await db.exec(`update auth.users set email='Owner@example.invalid',email_confirmed_at=now();
+    set role service_role;
+    insert into applications(payload) values ('{"type":"join","email":"owner@example.invalid"}');
+  `);
+  const resolve = async () =>
+    (await db.query("select resolve_registration($1) as id", [id])).rows[0].id;
+  const first = await resolve();
+  assert.ok(first);
+  await db.exec(
+    "reset role; update auth.users set email='different@example.invalid'; set role service_role;",
+  );
+  assert.equal(await resolve(), first);
+  const submit =
+    'insert into applications(payload) values (\'{"type":"contact","email":"a@example.invalid"}\')';
+  for (let i = 0; i < 5; i++) await db.exec(submit);
+  await assert.rejects(db.exec(submit), /Hourly submission limit/);
+  await db.exec(
+    "update community_content set slug='renamed' where kind='builders' and slug='c'",
+  );
+  assert.equal(
+    (
+      await db.query(
+        "select count(distinct builder_id)::int as n from builder_aliases where slug in ('c','renamed')",
+      )
+    ).rows[0].n,
+    1,
+  );
+  await assert.rejects(
+    db.exec("update community_content set slug='c' where slug='a'"),
+    /Username unavailable/,
+  );
+  await db.exec(
+    "reset role;insert into auth.users(id,email,email_confirmed_at) values ('00000000-0000-4000-8000-000000000002','double@example.invalid',now());set role service_role;",
+  );
+  await db.exec(
+    `insert into applications(payload) values ('{"type":"join","email":"double@example.invalid"}'),('{"type":"join","email":"DOUBLE@example.invalid"}')`,
+  );
+  await assert.rejects(
+    db.query("select resolve_registration($1)", [
+      "00000000-0000-4000-8000-000000000002",
+    ]),
+    /Review registration/,
+  );
+  const post = `insert into applications(payload) values ('{"type":"article","owner":"fixture"}')`;
+  for (let i = 0; i < 10; i++) await db.exec(post);
+  await assert.rejects(db.exec(post), /Daily writing limit/);
+  await db.exec(
+    "reset role; insert into community_content(kind,slug,name,tag,body,published) values ('blog','tag-test','','Visible','',true),('blog','tag-draft','','Hidden','',false); set role anon;",
+  );
+  assert.deepEqual(
+    (
+      await db.query(
+        "select tag from blog_tags where tag in ('Visible','Hidden')",
+      )
+    ).rows,
+    [{ tag: "Visible" }],
+  );
+  const image =
+    "/api/media?key=events/00000000-0000-4000-8000-000000000001.webp";
+  await db.exec(`reset role;
+    insert into community_content(kind,slug,name,tag,body,date,published,links) values
+    ('events','past','Past','Talk','',current_date-3,true,'{"photo_00000000000040008000000000000001":"${image}"}'),
+    ('events','next','Next','Talk','',current_date+2,true,'{}'),
+    ('gallery','duplicate','Photo','Photo','',null,true,'{"Image":"${image}"}'),
+    ('blog','recap','Recap','Event Recap','',null,true,'{}'),
+    ('blog','ship','Log','Ship-log','',null,true,'{}'),
+    ('opportunities','challenge','Challenge','Challenges','',null,true,'{}'),
+    ('projects','sample','Sample','App','',null,true,'{}');
+    set role anon;`);
+  const paths = async (section, tag = "", device = [], term = "") =>
+    (
+      await db.query("select board_page($1,$2,$3,0,false,$4) as result", [
+        section,
+        term,
+        tag,
+        device,
+      ])
+    ).rows[0].result.items.map((x) => x.path);
+  assert.deepEqual(await paths("events"), ["/events/next", "/events/past"]);
+  assert.deepEqual(await paths("events", "Past Events"), ["/events/past"]);
+  assert.equal((await paths("gallery")).length, 1);
+  assert.deepEqual(await paths("recaps"), ["/blog/recap"]);
+  assert.deepEqual(await paths("ship-log"), ["/blog/ship"]);
+  assert.deepEqual(await paths("challenges"), ["/opportunities/challenge"]);
+  assert.deepEqual(await paths("explore", "Bookmarks", ["/projects/sample"]), [
+    "/projects/sample",
+  ]);
+  assert.equal(
+    (await paths("explore", "Trending (this device)", ["/blog/ship"]))[0],
+    "/blog/ship",
+  );
+  assert(!(await paths("builders")).includes("/builders/a"));
+  await db.exec("reset role");
+  const report = await db.query(await readFile(new URL("./release-check.sql", import.meta.url), "utf8"));
+  assert.equal(report.rows.length, 5);
+  for (const row of report.rows) assert.ok(row.ready, row.requirement);
+  console.log("Migration, release checks, access policies and board filters passed");
 } finally {
   await db.close();
 }
-

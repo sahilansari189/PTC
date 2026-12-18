@@ -1,3 +1,4 @@
+import { storeSubmission, discardDraftFiles } from "../../submission-store";
 import { articleLimit, maxBytes } from "../../media";
 import { optimize } from "../../photo";
 import { z } from "zod";
@@ -98,12 +99,8 @@ export async function POST(request: Request) {
   if ((count ?? 0) >= 10)
     return fail("Submission limit reached. Try again tomorrow.", 429);
   const images: string[] = [];
-  const cleanup = async () => {
-    if (images.length)
-      await db.storage
-        .from("ptc-media")
-        .remove(images.map((url) => url.split("=")[1]));
-  };
+  const keys = () => images.map((url) => url.split("=")[1]);
+  const cleanup = () => discardDraftFiles(db, keys());
   for (const file of files) {
     let image: Buffer;
     try {
@@ -129,9 +126,10 @@ export async function POST(request: Request) {
     review: "pending",
     owner,
   };
-  const result = await db.from("applications").insert({ payload });
-  if (result.error) await cleanup();
-  return result.error
+  const writeError = await storeSubmission(db, payload, keys());
+  if (writeError?.code === "PT429")
+    return fail("Submission limit reached. Try again later.", 429);
+  return writeError
     ? fail("Unable to submit. Please retry.")
     : respond({ submitted: true }, 201);
 }
@@ -201,10 +199,11 @@ export async function PATCH(request: Request) {
       return fail("Another review is in progress. Refresh the queue.", 409);
     if (decision === "reject") {
       if (p.images?.length) {
-        const removed = await db.storage
-          .from("ptc-media")
-          .remove(p.images.map((url: string) => url.split("=")[1]));
-        if (removed.error)
+        const removed = await discardDraftFiles(
+          db,
+          p.images.map((url: string) => url.split("=")[1]),
+        );
+        if (!removed)
           return respond({
             review: "rejected",
             warning: "Rejected, but private image cleanup failed.",

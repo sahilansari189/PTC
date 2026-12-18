@@ -76,7 +76,7 @@ export default function Username({
         </div>
         {changed && !error && (
           <div>
-            Saving changes your public link and releases your old username.
+            Saving changes your public link and keeps your previous link pointing to you.
           </div>
         )}
       </div>

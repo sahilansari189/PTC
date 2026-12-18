@@ -2,15 +2,17 @@ import { ActivitySketch, PartnerSketch } from "../home-sketches";
 export { generateMetadata } from "./metadata";
 import Image from "next/image";
 import { mediaPath } from "../media";
-import { catalog } from "../database";
+import { blogPage, blogTags, catalog, lookupDetail } from "../database";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { ArrowUpRight, CalendarDays, MapPin, ArrowDown } from "lucide-react";
 import River from "../river";
 import { Board } from "../ui";
+import {boardPage,homeBoards} from "../boards";
 import { HeroAction } from "../membership";
 import { People, Form } from "../interactive";
 import { directory, socialUrl, hasDetail, pages, titles, forms } from "../data";
+async function getOrganisers(){ const result=await catalog("organisers");if(result.failed)throw Error("Content unavailable");return result.items;}
 function Mission() {
   return (
     <>
@@ -34,13 +36,20 @@ export default async function Page({
 }) {
   const path = (await params).slug?.join("/") || "";
   if (path.includes("/")) {
-    const { items, failed } = await catalog();
-    if (failed) return null;
-    const item = items.filter(hasDetail).find((x) => x.path === "/" + path);
+    const { items, failed } = await lookupDetail(path);
+    if (failed) throw Error("Content unavailable");
+    const item = items.find(hasDetail);
+    if(item && item.path!=="/"+path) redirect(item.path);
     if (item) return <Board kind={item.kind} item={item} />;
   }
   if (!pages.includes(path)) notFound();
-  if (titles[path]) return <Board kind={path} />;
+  if (path === "blog") {
+    const [page, tags] = await Promise.all([blogPage(), blogTags()]);
+    return <Board key="blog" kind="blog" items={page.items} pagination={{tags, more:page.more}} />;
+  }
+  if (Object.hasOwn(titles,path)) {
+    return <Board key={path} kind={path} {...await boardPage(path)} />;
+}
   if (forms.includes(path)) return <Form type={path} />;
   if (path === "about")
     return (
@@ -49,7 +58,7 @@ export default async function Page({
         <section className="wrap">
           <h2>Organizing team</h2>
           <ul className="organisers">
-            {directory((await catalog()).items, "organisers").map(
+            {directory(await getOrganisers(), "organisers").map(
               ({ name, path, links }) => (
                 <li key={path}>
                   {mediaPath.test(links.Image) ? (
@@ -121,6 +130,7 @@ export default async function Page({
     );
   const line =
     "AI/ML ✳ WEB3 ✳ OPEN SOURCE ✳ STARTUPS ✳ DESIGN ✳ CLOUD ✳ HACKATHONS ✳ ROBOTICS ✳ CYBERSECURITY ✳ DEVELOPER TOOLS ✳ ";
+  const home=await homeBoards();
   return (
     <>
       <div className="front">
@@ -187,7 +197,7 @@ export default async function Page({
         </div>
       </div>
       <Mission />
-      <Board kind="events" />
+      <Board kind="events" {...home("events")} />
       <section className="wrap activities">
         <small>{"//"} WHAT WE DO</small>
         <h2>The Sangam of Technology, Talent & Ideas.</h2>
@@ -214,7 +224,7 @@ export default async function Page({
       </section>
       {["explore", "builders", "projects", "gallery", "opportunities"].map(
         (k) => (
-          <Board key={k} kind={k} />
+          <Board key={k} kind={k} {...home(k)} />
         ),
       )}
       <section className="wrap partners">

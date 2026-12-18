@@ -1,6 +1,8 @@
 # Prayagraj Tech Community
 
-Use Node 22+ and npm. Run `npm ci` then `npm run dev` and open http://localhost:3000.
+**Release prerequisite** Read [RELEASE.md](RELEASE.md) before deploying. Apply the readiness migration before switching application versions.
+
+Use Node 24+ and npm. Run `npm ci` then `npm run dev` and open http://localhost:3000.
 Run `npm run check`, `npm run lint`, `npm run build` and `npm start` for production.
 For Chrome smoke tests start an offline build with `npm start -- -p 3110` then run `node verify.cjs`. This writes desktop and mobile screenshots.
 
@@ -11,7 +13,7 @@ Vercel deploys pushes to the main branch of sahilansari189/PTC to https://prayag
 
 ## Connect Supabase
 
-1. Open your Supabase project SQL Editor and run supabase/migrations/202612150001_ptc.sql once. It creates an empty community_content table and a private applications table. If applications already exists, confirm its columns match the migration first.
+1. Open your Supabase project SQL Editor and apply all files under supabase/migrations in filename order, once each. It creates an empty community_content table and a private applications table. If applications already exists, confirm its columns match the migration first.
 2. Copy .env.example to .env.local. Set SUPABASE_URL to the project URL, SUPABASE_PUBLISHABLE_KEY to its publishable API key and SUPABASE_SECRET_KEY to the server-only secret key. SUPABASE_KEY remains a legacy fallback for writes. Never expose the secret in client code, chat or version control.
 3. Restart development or configure the same variables in Vercel and rebuild. Verify a submission in staging before inviting members. Without credentials the directories use the empty local content object in app/data.ts and submissions stay offline.
 4. Run node supabase/test.mjs to test the migration and access policies in a disposable embedded PostgreSQL instance.
@@ -27,7 +29,7 @@ Review applications privately. Add rate limiting and establish a retention polic
 
 ## Content studio
 
-Run supabase/migrations/202612150002_admin.sql once after the base migration. In Supabase Authentication → Users, create or select your own confirmed email/password account. Copy its user UUID. In SQL Editor replace the placeholder below with that UUID and run the statement.
+The second migration creates content_admins. In Supabase Authentication → Users, create or select your own confirmed email/password account. Copy its user UUID. In SQL Editor replace the placeholder below with that UUID and run the statement.
 
     insert into public.content_admins (user_id) values ('YOUR-USER-UUID');
 
@@ -46,7 +48,7 @@ In Events, Builders, Gallery or Projects choose a JPEG, PNG or still WebP (4 MB 
 
 To replace an upload, select a new file and save. To detach it, choose Remove image and save. Old files are removed after successful changes if no other entry references them. If cleanup fails, the editor reports the affected file. Changes made directly in the Supabase table bypass dashboard cleanup.
 The private Submissions inbox requires INBOX_ADMIN_ID in .env.local and the deployment environment. Use the designated Supabase Auth user UUID. This account must also remain in content_admins. Other editors have no access. Registrations never automatically create public profiles.
-Under Submissions → Join Community, expand an opted-in registration and review the public preview before approving. Approving publishes name, role, interests, submitted photo and supported GitHub and LinkedIn profile links. Email is included only with explicit sharing consent. WhatsApp stays private. Existing profiles are not automatically changed. Reject keeps the submission private and allows later reconsideration. Manage published profiles under Builders. Unpublish there to hide an approved profile. No new database migration is needed.
+Under Submissions → Join Community, expand an opted-in registration and review the public preview before approving. Approving publishes name, role, interests, submitted photo and supported GitHub and LinkedIn profile links. Email is included only with explicit sharing consent. WhatsApp stays private. Existing profiles are not automatically changed. Reject keeps the submission private and allows later reconsideration. Manage published profiles under Builders. Unpublish there to hide an approved profile. See the release checklist for database prerequisites.
 
 
 ## Member authentication
@@ -57,7 +59,7 @@ In Supabase Authentication URL Configuration set the production Site URL and all
 
 ## Member dashboard
 
-Open /dashboard or choose Account → My dashboard. Each read and save verifies the Supabase Auth user on the server and matches the current confirmed email to Join Community registrations, ignoring case. The existing approval identifier links the registration to its builder record. No extra migration or permanent email-to-user mapping is required. Changing the login email breaks the match until an organizer reconciles the registration. Multiple matching builder records require organizer review.
+Open /dashboard or choose Account → My dashboard. The first confirmed email match links one registration to the stable Auth account ID. Ambiguous matches require organizer review. Previous usernames redirect while the profile remains published.
 
 Only approved, published profiles can be edited. Saves update the public profile directly and preserve the original private submission. Members can change their display name, role, bio, avatar, collaboration status, GitHub, LinkedIn and public email visibility. WhatsApp is never returned by the member endpoint. Sign in through the public header even if you have previously signed in to the separate admin studio.
 

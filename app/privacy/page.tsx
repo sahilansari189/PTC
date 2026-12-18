@@ -9,8 +9,12 @@ export const metadata = {
 
 const sections = [
   [
+    "Explore filters",
+    "Bookmarks and votes are saved in your browser. When you select Bookmarks or Trending on Explore, the browser sends the corresponding public post paths to our server and Supabase to fetch or sort the results. These filters do not add bookmarks or votes to your public profile.",
+  ],
+  [
     "Community writing",
-    "We store your submitted writing, public byline and account identifier for moderation. Content administrators can review submissions. Approved posts show your byline, text and submission date. Avoid including private information in your writing.",
+    "We store your submitted writing, public byline and account identifier for moderation. Content administrators can review submissions. Approved posts show your byline, text, submission date and any submitted images or project link. Avoid including private information in your writing.",
   ],
   [
     "Website analytics",
@@ -18,15 +22,15 @@ const sections = [
   ],
   [
     "Signing in with Google",
-    "When you choose Google, Google shares your account identifier, name, email address, verification status and profile picture if available. Supabase Auth uses these details to sign you in. We use your verified email to find your existing registration and open your dashboard. We do not request access to your Gmail messages or Google Drive.",
+    "When you choose Google, Google shares your account identifier, name, email address, verification status and profile picture if available. Supabase Auth uses these details to sign you in. We use your verified email to match your registration, then link it to your account ID so you can keep your profile if your email changes. We do not request access to your Gmail messages or Google Drive.",
   ],
   [
     "Joining the community",
-    "We use details you submit, such as your name, email, WhatsApp number, role, interests and messages, to review registrations, respond to requests and coordinate community activities. We use your communication preferences for community updates. Your WhatsApp number stays private and is excluded from the public Builders directory.",
+    "We use details you submit, such as your name, email, WhatsApp number, role, interests and messages, to review registrations, respond to requests and coordinate community activities. We use your communication preferences for community updates. You can contact us about privacy without subscribing to community communications. Your WhatsApp number stays private and is excluded from the public Builders directory.",
   ],
   [
     "What other people can see",
-    "Signing in alone does not publish a profile. If you opt in and an organizer approves your profile, visitors can see your name, role, interests, uploaded photo and social links. Your email appears only if you choose to display it. Public profiles and images can be indexed or copied by others. You can edit your profile in the member dashboard.",
+    "Signing in alone does not publish a profile. Previous usernames continue to redirect to your published profile after a rename. If you opt in and an organizer approves your profile, visitors can see your name, role, interests, uploaded photo and social links. Your email appears only if you choose to display it. Public profiles and images can be indexed or copied by others. You can edit your profile in the member dashboard.",
   ],
   [
     "Storage and service providers",

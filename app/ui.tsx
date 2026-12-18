@@ -1,7 +1,14 @@
 "use client";
-import { BoardHeader, hasPrompt, DeskHeader, DeskEmpty, type Desk } from "./desk";
+import { eventLabel, eventEnd, calendar } from "./events";
+import {
+  BoardHeader,
+  hasPrompt,
+  DeskHeader,
+  DeskEmpty,
+  type Desk,
+} from "./desk";
 import BrandIcon from "./brand";
-import { galleryItems } from "./gallery";
+
 import Image from "next/image";
 import { Membership } from "./membership";
 import Member from "./member";
@@ -21,9 +28,9 @@ import {
   Share2,
   ArrowBigUp,
   CalendarPlus,
-  MessageCircle,
 } from "lucide-react";
 import {
+  excerpt,
   collections,
   pages,
   hasDetail,
@@ -33,8 +40,7 @@ import {
   socialUrl,
 } from "./data";
 import Navigation from "./navigation";
-import { createContext, useContext } from "react";
-const Catalog = createContext<Item[]>([]);
+
 export function Shell({
   children,
   config,
@@ -47,16 +53,55 @@ export function Shell({
   failed: boolean;
 }) {
   const [email, identify] = useState<string | null>(null);
-  const links = email === "" ? pages : pages.filter(n => n !== "join");
+  const links = email === "" ? pages : pages.filter((n) => n !== "join");
   const socials = directory(items, "socials").filter((x) =>
     socialUrl(x.links.Profile),
   );
-  const detail = items.filter(hasDetail);
+  const [detail, results] = useState<Pick<Item, "name" | "tag" | "path">[]>([]);
+  const [searchStatus, report] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
+  function search() {
+    modal.current?.showModal();
+    set("");
+    results([]);
+    report("");
+    setSearchOpen(true);
+  }
   const path = usePathname(),
     modal = useRef<HTMLDialogElement>(null);
   const [q, set] = useState(""),
     [light, toggle] = useState(false),
     [menu, open] = useState(false);
+  const term = q.trim();
+  useEffect(() => {
+    if (!searchOpen || !term) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const timer = window.setTimeout(async () => {
+      try {
+        const response = await fetch(
+          "/api/search?" + new URLSearchParams({ q: term }),
+          { cache: "no-store", signal },
+        );
+        if (!response.ok) throw Error();
+        const matches = await response.json();
+        if (signal.aborted) return;
+        results(matches);
+        report(
+          matches.length === 25
+            ? "Showing 25 results. Refine your search to narrow the list."
+            : "",
+        );
+      } catch {
+        if (!signal.aborted)
+          report("Content search unavailable. Page links are still available.");
+      }
+    }, 220);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [searchOpen, term]);
   useEffect(() => {
     function key(e: KeyboardEvent) {
       if (
@@ -65,7 +110,7 @@ export function Shell({
         e.key.toLowerCase() === "k"
       ) {
         e.preventDefault();
-        modal.current?.showModal();
+        if (!modal.current?.open) void search();
       }
       if (e.key === "Escape") open(false);
     }
@@ -75,94 +120,121 @@ export function Shell({
   if (path === "/admin") return <>{children}</>;
   return (
     <Membership.Provider value={email}>
-    <div className={light ? "communitySite light" : "communitySite"}>
-      <a href="#content" className="skipLink">
-        Skip to content
-      </a>
-      <header className="siteBar">
-        <div className="wrap barFrame">
-          <Link href="/" className="logo" onClick={() => open(false)}>
-            <BrandIcon />
-            <span>
-              Prayagraj Tech <em>Community</em>
-            </span>
-          </Link>
-          <nav id="mainNav" aria-label="Main" className={menu ? "show" : ""}>
-            <Navigation
-              key={path + String(menu)}
-              path={path}
-              close={() => open(false)}
-            />
-            <button className="menuTheme" onClick={() => toggle(!light)}>
-              {light ? <Moon /> : <Sun />} Use {light ? "dark" : "light"} theme
-            </button>
-          </nav>
-          <div className="barActions">
-            <button
-              aria-label="Search"
-              onClick={() => {
-                open(false);
-                modal.current?.showModal();
-              }}
-            >
-              <Search />
-            </button>
-            <button
-              aria-label="Toggle theme"
-              aria-pressed={light}
-              onClick={() => toggle(!light)}
-            >
-              {light ? <Moon /> : <Sun />}
-            </button>
-            <Member email={email} identify={identify} config={config} closeMenu={() => open(false)} />
-            {email === "" && <Link className="barJoin" onClick={() => open(false)} href="/join">
+      <div className={light ? "communitySite light" : "communitySite"}>
+        <a href="#content" className="skipLink">
+          Skip to content
+        </a>
+        <header className="siteBar">
+          <div className="wrap barFrame">
+            <Link href="/" className="logo" onClick={() => open(false)}>
+              <BrandIcon />
               <span>
-                Join<span className="joinSuffix"> Community</span>
+                Prayagraj Tech <em>Community</em>
               </span>
-              <ArrowUpRight />
-            </Link>}
-            <button
-              className="mobile"
-              aria-label="Menu"
-              aria-controls="mainNav"
-              aria-expanded={menu}
-              onClick={() => open(!menu)}
-            >
-              {menu ? <X /> : <Menu />}
-            </button>
+            </Link>
+            <nav id="mainNav" aria-label="Main" className={menu ? "show" : ""}>
+              <Navigation
+                key={path + String(menu)}
+                path={path}
+                close={() => open(false)}
+              />
+              <button className="menuTheme" onClick={() => toggle(!light)}>
+                {light ? <Moon /> : <Sun />} Use {light ? "dark" : "light"}{" "}
+                theme
+              </button>
+            </nav>
+            <div className="barActions">
+              <button
+                aria-label="Search"
+                onClick={() => {
+                  open(false);
+                  void search();
+                }}
+              >
+                <Search />
+              </button>
+              <button
+                aria-label="Toggle theme"
+                aria-pressed={light}
+                onClick={() => toggle(!light)}
+              >
+                {light ? <Moon /> : <Sun />}
+              </button>
+              <Member
+                email={email}
+                identify={identify}
+                config={config}
+                closeMenu={() => open(false)}
+              />
+              {email === "" && (
+                <Link
+                  className="barJoin"
+                  onClick={() => open(false)}
+                  href="/join"
+                >
+                  <span>
+                    Join<span className="joinSuffix"> Community</span>
+                  </span>
+                  <ArrowUpRight />
+                </Link>
+              )}
+              <button
+                className="mobile"
+                aria-label="Menu"
+                aria-controls="mainNav"
+                aria-expanded={menu}
+                onClick={() => open(!menu)}
+              >
+                {menu ? <X /> : <Menu />}
+              </button>
+            </div>
           </div>
-        </div>
-        {menu && (
-          <button
-            className="menuShade"
-            aria-label="Close navigation"
-            onClick={() => open(false)}
-          />
-        )}
-      </header>
-      <dialog ref={modal} aria-label="Search community">
-        <button aria-label="Close" onClick={() => modal.current?.close()}>
-          <X />
-        </button>
-        <input
-          autoFocus
+          {menu && (
+            <button
+              className="menuShade"
+              aria-label="Close navigation"
+              onClick={() => open(false)}
+            />
+          )}
+        </header>
+        <dialog
+          ref={modal}
           aria-label="Search community"
-          placeholder="Search Prayagraj Tech Community…"
-          value={q}
-          onChange={(e) => set(e.target.value)}
-        />
-        {[
-          ...detail,
-          ...links.map((n) => ({
-            name: n || "Home",
-            path: "/" + n,
-            tag: "Page",
-          })),
-        ]
-          .filter((x) =>
-            (x.name + x.tag).toLowerCase().includes(q.toLowerCase()),
-          )
-          .map((x) => (
+          onClose={() => setSearchOpen(false)}
+        >
+          <button aria-label="Close" onClick={() => modal.current?.close()}>
+            <X />
+          </button>
+          <input
+            autoFocus
+            maxLength={100}
+            aria-label="Search community"
+            placeholder="Search Prayagraj Tech Community…"
+            value={q}
+            onChange={(e) => {
+              const next = e.target.value;
+              set(next);
+              if (next.trim() !== term) {
+                results([]);
+                report(next.trim() ? "Searching…" : "");
+              }
+            }}
+          />
+          <div role="status">{searchStatus}</div>
+          {[
+            ...detail,
+            ...links
+              .filter((n) =>
+                ((n || "Home") + " Page")
+                  .toLowerCase()
+                  .includes(term.toLowerCase()),
+              )
+              .map((n) => ({
+                name: n || "Home",
+                path: "/" + n,
+                tag: "Page",
+              })),
+          ].map((x) => (
             <Link
               className="block p-2"
               prefetch={false}
@@ -173,8 +245,8 @@ export function Shell({
               {x.name} · {x.tag}
             </Link>
           ))}
-      </dialog>
-      <Catalog.Provider value={items}>
+        </dialog>
+
         <main
           key={path}
           id="content"
@@ -188,58 +260,184 @@ export function Shell({
           )}
           {children}
         </main>
-      </Catalog.Provider>
-      <footer className="wrap homeFooter">
-        <h2>
-          SEE YOU AT
-          <br />
-          THE NEXT BUILD.
-        </h2>
-        <div className="flex flex-wrap gap-5">
-          {links.slice(1).map((n) => (
-            <Link
-              prefetch={false}
-              key={n}
-              className="capitalize"
-              href={"/" + n}
-            >
-              {n.replaceAll("-", " ")}
-            </Link>
-          ))}
-          {socials.length > 0 && (
-            <nav
-              className="communitySocials"
-              aria-label="Community social links"
-            >
-              {socials.map(({ path, name, links }) => (
-                <a
-                  key={path}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  href={links.Profile}
-                >
-                  {name}
-                </a>
-              ))}
-            </nav>
-          )}
-        </div>
-        <p>Made with curiosity in Prayagraj, India.</p>
-        <small>&gt; community.status()　● Active and building_</small>
-      </footer>
-    </div>
+
+        <footer className="wrap homeFooter">
+          <h2>
+            SEE YOU AT
+            <br />
+            THE NEXT BUILD.
+          </h2>
+          <div className="flex flex-wrap gap-5">
+            {links.slice(1).map((n) => (
+              <Link
+                prefetch={false}
+                key={n}
+                className="capitalize"
+                href={"/" + n}
+              >
+                {n.replaceAll("-", " ")}
+              </Link>
+            ))}
+            {socials.length > 0 && (
+              <nav
+                className="communitySocials"
+                aria-label="Community social links"
+              >
+                {socials.map(({ path, name, links }) => (
+                  <a
+                    key={path}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    href={links.Profile}
+                  >
+                    {name}
+                  </a>
+                ))}
+              </nav>
+            )}
+          </div>
+          <p>Made with curiosity in Prayagraj, India.</p>
+          <small>&gt; community.status()　● Active and building_</small>
+        </footer>
+      </div>
     </Membership.Provider>
   );
 }
 function save(key: string, value: string[]) {
-  localStorage.setItem(key, JSON.stringify(value));
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+    return true;
+  } catch {
+    return false;
+  }
 }
 function read(key: string): string[] {
-  return JSON.parse(localStorage.getItem(key) || "[]");
+  try {
+    const value = JSON.parse(localStorage.getItem(key) || "[]");
+    return Array.isArray(value)
+      ? value.filter((x): x is string => typeof x === "string")
+      : [];
+  } catch {
+    return [];
+  }
 }
-export function Board({ kind, item }: { kind: string; item?: Item }) {
-  const items = useContext(Catalog);
+function useBoardPages(
+  initial: Item[],
+  more: boolean,
+  kind: string,
+  home: boolean,
+) {
+  const [page, update] = useState({ items: initial, more });
+  const [request, load] = useState<{
+    q: string;
+    tag: string;
+    offset: number;
+    paths: string[];
+    afterLoad?: (count: number) => void;
+  } | null>(null);
+  const [error, fail] = useState(false);
+  useEffect(() => {
+    if (!request || error) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const timer = window.setTimeout(
+      async () => {
+        try {
+          const { q, tag, offset } = request;
+          const params = new URLSearchParams({
+            q,
+            tag,
+            offset: String(offset),
+          });
+          const response =
+            kind === "blog"
+              ? await fetch("/api/blog?" + params, { signal })
+              : await fetch("/api/boards", {
+                  method: "POST",
+                  signal,
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    q,
+                    tag,
+                    offset,
+                    paths: request.paths,
+                    kind,
+                    home,
+                  }),
+                });
+          if (!response.ok) throw Error();
+          const data: typeof page = await response.json();
+          if (signal.aborted) return;
+          update((previous) => {
+            if (!offset) return data;
+            const seen = new Set(previous.items.map((x) => x.path));
+            return {
+              items: previous.items.concat(
+                data.items.filter((x) => !seen.has(x.path)),
+              ),
+              more: data.more,
+            };
+          });
+          load(null);
+          request.afterLoad?.(data.items.length);
+        } catch {
+          if (!signal.aborted) fail(true);
+        }
+      },
+      request.offset ? 0 : 220,
+    );
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [request, error, kind, home]);
+  function search(
+    q: string,
+    tag: string,
+    offset = 0,
+    afterLoad?: (count: number) => void,
+  ) {
+    fail(false);
+    if (!offset) update({ items: [], more: false });
+    load({
+      q,
+      tag: tag === "All" ? "" : tag,
+      offset,
+      afterLoad,
+      paths: (kind !== "explore"
+        ? []
+        : tag === "Bookmarks"
+          ? read("marks")
+          : tag === "Trending (this device)"
+            ? read("votes")
+            : []
+      ).filter((path) =>
+        /^\/(blog|projects|opportunities)\/[a-z0-9-]+$/.test(path),
+      ),
+    });
+  }
+  return {
+    ...page,
+    search,
+    error,
+    retry: () => fail(false),
+    loading: !!request && !error,
+  };
+}
+
+export function Board({
+  kind,
+  item,
+  items = [],
+  pagination,
+}: {
+  kind: string;
+  item?: Item;
+  items?: Item[];
+  pagination?: { tags: string[]; more: boolean };
+}) {
   const home = usePathname() === "/";
+  const remote = useBoardPages(items, pagination?.more ?? false, kind, home);
   const desk =
     !home &&
     !item &&
@@ -249,7 +447,12 @@ export function Board({ kind, item }: { kind: string; item?: Item }) {
   const homeEvents = home && kind === "events";
   const prompt = !home && !item && hasPrompt(kind) ? kind : null;
   const homeGallery = home && kind === "gallery";
-  const [now] = useState(() => Date.now());
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (kind !== "events") return;
+    const timer = setInterval(() => setNow(Date.now()), 60000);
+    return () => clearInterval(timer);
+  }, [kind]);
   const feed = kind === "explore",
     gallery = kind === "gallery",
     events = kind === "events";
@@ -260,6 +463,21 @@ export function Board({ kind, item }: { kind: string; item?: Item }) {
     [idx, index] = useState(0),
     [msg, tell] = useState("");
   const box = useRef<HTMLDialogElement>(null);
+  function movePhoto(direction: number) {
+    if (!list.length || remote.loading) return;
+    if (
+      direction === 1 &&
+      idx === list.length - 1 &&
+      remote.more &&
+      !homeGallery
+    ) {
+      remote.search(q, filter, list.length, (count) =>
+        index(count ? list.length : 0),
+      );
+      return;
+    }
+    index((idx + list.length + direction) % list.length);
+  }
   useEffect(() => {
     function sync() {
       mark(read("marks"));
@@ -271,67 +489,34 @@ export function Board({ kind, item }: { kind: string; item?: Item }) {
   }, []);
   function flip(k: string, id: string) {
     const a = read(k);
-    save(k, a.includes(id) ? a.filter((x) => x !== id) : a.concat(id));
+    if (!save(k, a.includes(id) ? a.filter((x) => x !== id) : a.concat(id)))
+      return tell("Browser storage is unavailable.");
     window.dispatchEvent(new Event("sync"));
   }
   const collection = collections[kind];
-  const pool = item
-    ? [item]
-    : gallery
-      ? galleryItems(items).slice(0, homeGallery ? 4 : undefined)
-      : items.filter((x) =>
-          feed
-            ? ["blog", "projects", "opportunities"].includes(x.kind)
-            : collection
-              ? x.kind === collection.source &&
-                collection.tag.test(x.tag.trim())
-              : x.kind === kind,
-        );
+  const pool = item ? [item] : remote.items;
   const tabs = feed
     ? [
         "Latest",
-        "Trending",
-        "Discussions",
+        "Trending (this device)",
+        "Blog",
         "Projects",
-        "Resources",
+        ...["Discussions", "Resources"].filter((label) =>
+          pagination?.tags.includes(label),
+        ),
         "Opportunities",
         "Bookmarks",
       ]
     : [
         "All",
-        ...new Set(pool.map((x) => x.tag)),
+        ...new Set(pagination?.tags ?? pool.map((x) => x.tag)),
         ...(events ? ["Online", "Upcoming", "Past Events"] : []),
       ];
   const count = (x: Item) => (x.votes ?? 0) + Number(votes.includes(x.path));
-  const list = pool.filter(
-    (x) =>
-      (x.name + x.body + x.tag + x.author + (x.kind === "builders" ? " @" + x.path.split("/").pop() : ""))
-        .toLowerCase()
-        .includes(q.toLowerCase()) &&
-      (!events ||
-        item ||
-        !["Past Events", "Upcoming"].includes(filter) ||
-        Date.parse(x.date + "T19:00:00+05:30") < now ===
-          (filter === "Past Events")) &&
-      (["All", "Latest", "Trending", "Upcoming", "Past Events", x.tag].includes(
-        filter,
-      ) ||
-        filter.toLowerCase() === x.kind ||
-        (filter === "Online" && x.online) ||
-        (filter === "Bookmarks" && marks.includes(x.path))),
-  );
-  if (filter === "Trending") list.sort((a, b) => count(b) - count(a));
-  if (filter === "Latest" || filter === "Past Events")
-    list.sort((a, b) => b.date.localeCompare(a.date));
-  if (events) {
-    const delta = (x: Item) => Date.parse(x.date + "T19:00:00+05:30") - now;
-    list.sort((a, b) => {
-      const left = delta(a),
-        right = delta(b);
-      if (left < 0 !== right < 0) return left < 0 ? 1 : -1;
-      return left < 0 ? right - left : left - right;
-    });
-  }
+  const list =
+    filter === "Bookmarks" && feed
+      ? pool.filter((x) => marks.includes(x.path))
+      : pool;
   async function share(x: Item) {
     const url = location.origin + x.path;
     try {
@@ -402,24 +587,31 @@ export function Board({ kind, item }: { kind: string; item?: Item }) {
         </>
       )}
       {events && !prompt && <p>Meet the people behind the usernames.</p>}
-      {desk && !pool.length ? (
+      {desk && !(pagination ? items : pool).length ? (
         <DeskEmpty kind={desk} />
       ) : (
         <div className={feed ? "feed" : ""}>
-          {!item && !homeGallery && (!collection || pool.length > 0) && (
+          {!item && !homeGallery && (!collection || items.length > 0) && (
             <details open>
               <summary>Filters</summary>
               <input
                 aria-label={"Search " + kind}
                 placeholder={"Search " + kind}
+                maxLength={pagination ? 100 : undefined}
                 value={q}
-                onChange={(e) => set(e.target.value)}
+                onChange={(e) => {
+                  set(e.target.value);
+                  if (pagination) remote.search(e.target.value, filter);
+                }}
               />
               {tabs.map((t) => (
                 <button
                   key={t}
                   aria-pressed={t === filter}
-                  onClick={() => choose(t)}
+                  onClick={() => {
+                    choose(t);
+                    if (pagination) remote.search(q, t);
+                  }}
                 >
                   {t}
                 </button>
@@ -427,7 +619,7 @@ export function Board({ kind, item }: { kind: string; item?: Item }) {
             </details>
           )}
           <div className={"cards " + (gallery ? "photos" : "")}>
-            {!list.length && (
+            {!list.length && !remote.loading && !remote.error && (
               <p>
                 {q.trim()
                   ? "No matches. Try another search."
@@ -443,16 +635,15 @@ export function Board({ kind, item }: { kind: string; item?: Item }) {
                             emptyMessages[kind as keyof typeof emptyMessages])}
               </p>
             )}
-            {(homeEvents ? list.slice(0, 3) : list).map((x) => {
+            {list.map((x) => {
               const photos = events ? eventPhotos(x.links) : [],
-                past = events && Date.parse(x.date + "T19:00:00+05:30") < now,
+                past = events && eventEnd(x) <= now,
                 id = x.path,
-                d = x.date.replaceAll("-", ""),
                 member = x.kind === "builders",
                 post = x.kind === "blog",
                 project = x.kind === "projects",
                 inline = post ? articlePhotos(x.links) : {},
-                text = inline.Article1 ? x.body.replace(/\[image:[1-6]\]/g,"").trim() : x.body;
+                text = inline.Article1 ? excerpt(x.body) : x.body;
               return (
                 <article
                   key={id}
@@ -470,7 +661,14 @@ export function Board({ kind, item }: { kind: string; item?: Item }) {
                       {poster(x)}
                     </button>
                   ) : (
-                    poster(!item && inline.Article1 && !x.links.Image ? {...x,links:{...x.links,Image:inline.Article1}} : x)
+                    poster(
+                      !item && inline.Article1 && !x.links.Image
+                        ? {
+                            ...x,
+                            links: { ...x.links, Image: inline.Article1 },
+                          }
+                        : x,
+                    )
                   )}
                   {homeGallery ? null : gallery ? (
                     x.tag === "Events" ? (
@@ -498,7 +696,16 @@ export function Board({ kind, item }: { kind: string; item?: Item }) {
                           )}
                         </h3>
                       )}
-                      {member && <div style={{color:"var(--muted)",overflowWrap:"anywhere"}}>@{id.split("/").pop()}</div>}
+                      {member && (
+                        <div
+                          style={{
+                            color: "var(--muted)",
+                            overflowWrap: "anywhere",
+                          }}
+                        >
+                          @{id.split("/").pop()}
+                        </div>
+                      )}
                       {(project || post) && (
                         <div>
                           {[x.author, x.date].filter(Boolean).join(" · ")}
@@ -506,18 +713,37 @@ export function Board({ kind, item }: { kind: string; item?: Item }) {
                       )}
                       {item && inline.Article1 ? (
                         <div className="articleText">
-                          {x.body.split(/\[image:([1-6])\]/).map((part,i) =>
-                            i%2 ? inline["Article"+part] && (
-                              <Image key={i} unoptimized width={1800} height={1200} loading="lazy"
-                                style={{width:"100%",height:"auto",borderRadius:14}}
-                                src={inline["Article"+part]} alt={x.name+" — image "+part}/>
-                            ) : part.trim() && <p key={i}>{part.trim()}</p>
+                          {x.body.split(/\[image:([1-6])\]/).map((part, i) =>
+                            i % 2
+                              ? inline["Article" + part] && (
+                                  <Image
+                                    key={i}
+                                    unoptimized
+                                    width={1800}
+                                    height={1200}
+                                    loading="lazy"
+                                    style={{
+                                      width: "100%",
+                                      height: "auto",
+                                      borderRadius: 14,
+                                    }}
+                                    src={inline["Article" + part]}
+                                    alt={x.name + " — image " + part}
+                                  />
+                                )
+                              : part.trim() && <p key={i}>{part.trim()}</p>,
                           )}
                         </div>
-                      ) : <p className={post ? "articleText" : undefined}>
-                        {post && !item && kind !== "ship-log" && text.length > 200
-                          ? text.slice(0,200)+"…" : text}
-                      </p>}
+                      ) : (
+                        <p className={post ? "articleText" : undefined}>
+                          {post &&
+                          !item &&
+                          kind !== "ship-log" &&
+                          text.length > 200
+                            ? text.slice(0, 200) + "…"
+                            : text}
+                        </p>
+                      )}
                     </>
                   )}
                   {member && x.open && <small>Open to collaboration</small>}
@@ -525,7 +751,7 @@ export function Board({ kind, item }: { kind: string; item?: Item }) {
                   {events && (
                     <>
                       <p>
-                        {x.date} · {past ? "" : "17:00 IST · "}{" "}
+                        {eventLabel(x)} ·{" "}
                         {x.online ? "Online" : x.venue || "Offline"}
                       </p>
                       {x.author && <p>Hosted by {x.author}</p>}
@@ -563,22 +789,7 @@ export function Board({ kind, item }: { kind: string; item?: Item }) {
                             download="Prayagraj Tech Community.ics"
                             href={
                               "data:text/calendar;charset=utf-8," +
-                              encodeURIComponent(
-                                [
-                                  "BEGIN:VCALENDAR",
-                                  "VERSION:2.0",
-                                  "PRODID:-//Prayagraj Tech Community//EN",
-                                  "BEGIN:VEVENT",
-                                  "UID:" + id + "@ptc",
-                                  "DTSTAMP:" + d + "T100000Z",
-                                  "DTSTART:" + d + "T113000Z",
-                                  "DTEND:" + d + "T133000Z",
-                                  "SUMMARY:" + x.name,
-                                  "END:VEVENT",
-                                  "END:VCALENDAR",
-                                  "",
-                                ].join("\r\n"),
-                              )
+                              encodeURIComponent(calendar(x))
                             }
                           >
                             <CalendarPlus />
@@ -590,7 +801,8 @@ export function Board({ kind, item }: { kind: string; item?: Item }) {
                   {Object.entries(x.links)
                     .filter(
                       ([n, v]) =>
-                        n !== "Image" && !inline[n] &&
+                        n !== "Image" &&
+                        !inline[n] &&
                         !photos.includes(v) &&
                         !(past && n === "Register"),
                     )
@@ -610,7 +822,8 @@ export function Board({ kind, item }: { kind: string; item?: Item }) {
                     <div className="flex gap-4 mt-4">
                       {(post || project) && (
                         <button
-                          aria-label="Upvote"
+                          aria-label="Upvote on this device"
+                          title="Saved on this device"
                           aria-pressed={votes.includes(id)}
                           onClick={() => flip("votes", id)}
                         >
@@ -618,17 +831,7 @@ export function Board({ kind, item }: { kind: string; item?: Item }) {
                           {count(x)}
                         </button>
                       )}
-                      {post && (
-                        <button
-                          aria-label="Comments"
-                          onClick={() => {
-                            index(list.indexOf(x));
-                            box.current?.showModal();
-                          }}
-                        >
-                          <MessageCircle />0
-                        </button>
-                      )}
+
                       <button
                         aria-label="Bookmark"
                         aria-pressed={marks.includes(id)}
@@ -649,12 +852,31 @@ export function Board({ kind, item }: { kind: string; item?: Item }) {
           </div>
         </div>
       )}
+      {pagination &&
+        (remote.error ? (
+          <button className="btn mt-6" onClick={remote.retry}>
+            Couldn’t load results. Retry
+          </button>
+        ) : remote.loading ? (
+          <p role="status">Loading results…</p>
+        ) : (
+          remote.more &&
+          !homeGallery &&
+          !homeEvents && (
+            <button
+              className="btn mt-6"
+              onClick={() => remote.search(q, filter, pool.length)}
+            >
+              Show more
+            </button>
+          )
+        ))}
       {homeGallery && list.length > 0 && (
         <Link className="btn mt-6" href="/gallery">
           See more <ArrowUpRight aria-hidden="true" size={18} />
         </Link>
       )}
-      {homeEvents && list.length > 3 && (
+      {homeEvents && remote.more && (
         <Link className="btn mt-6" href="/events">
           View all events ↗
         </Link>
@@ -664,41 +886,36 @@ export function Board({ kind, item }: { kind: string; item?: Item }) {
           Submit Your Project ↗
         </Link>
       )}
-      <dialog
-        ref={box}
-        aria-label={gallery ? "Gallery" : "Comments"}
-        onKeyDown={(e) => {
-          if (gallery && e.key.startsWith("Arrow"))
-            index(
-              (idx + list.length + (e.key === "ArrowRight" ? 1 : -1)) %
-                list.length,
-            );
-        }}
-      >
-        <button aria-label="Close" onClick={() => box.current?.close()}>
-          <X />
-        </button>
-        {gallery && list[idx] ? (
-          <>
-            {poster(list[idx], true)}
-            <button
-              aria-label="Previous photo"
-              onClick={() => index((idx + list.length - 1) % list.length)}
-            >
-              ←
-            </button>{" "}
-            {list[idx].name}{" "}
-            <button
-              aria-label="Next photo"
-              onClick={() => index((idx + 1) % list.length)}
-            >
-              →
-            </button>
-          </>
-        ) : (
-          <p>No comments yet. Discussion is offline.</p>
-        )}
-      </dialog>
+      {gallery && (
+        <dialog
+          ref={box}
+          aria-label="Gallery"
+          onKeyDown={(e) => {
+            if (e.key === "ArrowRight") movePhoto(1);
+            if (e.key === "ArrowLeft") movePhoto(-1);
+          }}
+        >
+          <button aria-label="Close" onClick={() => box.current?.close()}>
+            <X />
+          </button>
+          {gallery && list[idx] ? (
+            <>
+              {poster(list[idx], true)}
+              <button aria-label="Previous photo" onClick={() => movePhoto(-1)}>
+                ←
+              </button>{" "}
+              {list[idx].name}{" "}
+              <button aria-label="Next photo" onClick={() => movePhoto(1)}>
+                →
+              </button>
+              {remote.loading && <span role="status">Loading photos…</span>}
+              {remote.error && (
+                <button onClick={remote.retry}>Retry loading photos</button>
+              )}
+            </>
+          ) : null}
+        </dialog>
+      )}
       {msg && <output>{msg}</output>}
     </section>
   );

@@ -8,7 +8,7 @@ export const schema = z.object({
   type: z.enum(forms),
   name: required,
   email: z.email(),
-  role: required,
+  role: z.string().trim().max(3000),
   interests: required,
   company: z.string().optional(),
   phone: z
@@ -30,7 +30,25 @@ export const schema = z.object({
   ),
   volunteer: z.boolean(),
   speaker: z.boolean(),
-  consent: z.boolean().refine(Boolean, "Consent required"),
+  consent: z.boolean(),
   public: z.boolean(),
 });
+export const submissionSchema = schema.superRefine((value, ctx) => {
+  if (value.type === "contact") return;
+  if (value.role.length < 2)
+    ctx.addIssue({
+      code: "custom",
+      path: ["role"],
+      message: "Enter your current role.",
+    });
+  if (!value.consent)
+    ctx.addIssue({
+      code: "custom",
+      path: ["consent"],
+      message: "Consent required",
+    });
+});
+export const contactSchema = schema
+  .pick({ name: true, email: true, interests: true })
+  .extend({ type: z.literal("contact") });
 export type Submission = z.infer<typeof schema>;

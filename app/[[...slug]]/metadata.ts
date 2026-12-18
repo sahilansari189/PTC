@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { catalog } from "../database";
-import { hasDetail } from "../data";
+import { lookupDetail } from "../database";
+import { hasDetail, excerpt } from "../data";
 
 const descriptions: Record<string, [string, string]> = {
   recaps: ["Recaps", "What was said at each Prayagraj Tech Community event."],
@@ -74,14 +74,15 @@ export async function generateMetadata({
   const alternates = { canonical: "/" + path };
   if (!path) return { alternates };
   const detail = path.includes("/")
-    ? (await catalog()).items.find((x) => hasDetail(x) && x.path === "/" + path)
+    ? (await lookupDetail(path)).items.find((x) => hasDetail(x))
     : undefined;
+  if (detail) alternates.canonical = detail.path;
   const values = detail
     ? [
         detail.kind === "events"
           ? detail.name + " (" + detail.date + ")"
           : detail.name,
-        detail.body.slice(0, 155),
+        excerpt(detail.body).slice(0, 155),
       ]
     : descriptions[path];
   if (!values) return { robots: { index: false } };

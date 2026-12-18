@@ -1,7 +1,8 @@
+import { storeSubmission } from "../../submission-store";
 import { optimize } from "../../photo";
 import { notifyInbox, notifyMember } from "../../member-events";
 import { maxBytes } from "../../media";
-import { schema } from "../../schema";
+import { contactSchema, submissionSchema } from "../../schema";
 import { database } from "../../database";
 export async function POST(r: Request) {
   const multipart = r.headers
@@ -20,7 +21,11 @@ export async function POST(r: Request) {
   } catch {
     return new Response(null, { status: 400 });
   }
-  const data = schema.safeParse(raw);
+  const data = (
+    raw && typeof raw === "object" && "type" in raw && raw.type === "contact"
+      ? contactSchema
+      : submissionSchema
+  ).safeParse(raw);
   if (!data.success) return new Response(null, { status: 400 });
   const db = database("submit");
   if (!db) return new Response(null, { status: 503 });
@@ -30,7 +35,7 @@ export async function POST(r: Request) {
     if (
       !(file instanceof File) ||
       data.data.type !== "join" ||
-      !data.data.public
+      !("public" in data.data && data.data.public)
     )
       return new Response(null, { status: 400 });
     if (file.size > maxBytes) return new Response(null, { status: 413 });
@@ -49,11 +54,17 @@ export async function POST(r: Request) {
   const payload = key
     ? { ...data.data, photo: "/api/media?key=" + key }
     : data.data;
-  const { error } = await db.from("applications").insert({ payload });
-  if (error && key) await db.storage.from("ptc-media").remove([key]);
-  if (!error) await Promise.all([
-    notifyInbox(db, payload.type),
-    payload.type === "join" && notifyMember(db, payload.email),
-  ]);
+  const error = await storeSubmission(db, payload, key ? [key] : []);
+  if (error?.code === "PT429") return new Response(null, { status: 429 });
+  if (error)
+    console.error("application.insert", {
+      code: error.code,
+      requestId: crypto.randomUUID(),
+    });
+  if (!error)
+    await Promise.all([
+      notifyInbox(db, payload.type),
+      payload.type === "join" && notifyMember(db, payload.email),
+    ]);
   return new Response(null, { status: error ? 500 : 201 });
 }

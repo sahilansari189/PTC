@@ -1,3 +1,5 @@
+import { exercisePages, syntheticCatalog } from "../tests/local-browser.mjs";
+import sharp from "sharp";
 import { createServer } from "node:http";
 import { spawn } from "node:child_process";
 import { chromium } from "playwright";
@@ -6,14 +8,24 @@ import { review } from "../app/api/submissions/review.ts";
 import { createClient } from "@supabase/supabase-js";
 const origin = "http://127.0.0.1:3227",
   url = "http://127.0.0.1:3228";
-let payload, image, profile;
+let payload, image, profile, recovery, uncertain;
+let storageDeletes = 0;
+const catalog = await syntheticCatalog();
 const mock = createServer(async (req, res) => {
   const parts = [];
   for await (const part of req) parts.push(part);
   const body = Buffer.concat(parts);
   const path = req.url.split("?")[0];
   res.setHeader("Content-Type", "application/json");
+  if(path.endsWith("/rpc/home_boards") || path.endsWith("/rpc/board_page")){
+    return res.end(JSON.stringify(await catalog.rpc(path,JSON.parse(body.toString()||"{}"))));
+  }
+  if (path.endsWith("/media_reconciliation")) {
+    recovery = JSON.parse(body);
+    return res.end("");
+  }
   if (path.startsWith("/storage/")) {
+    if (req.method === "DELETE") storageDeletes++;
     if (req.method === "POST") {
       image = body;
       return res.end("{}");
@@ -23,16 +35,26 @@ const mock = createServer(async (req, res) => {
   }
   if (path.endsWith("/applications")) {
     if (req.method === "POST") {
+      if (uncertain) {
+        res.statusCode = 503;
+        return res.end(JSON.stringify({ message: "fixture unavailable" }));
+      }
       payload = JSON.parse(body).payload;
       return res.end("");
     }
+    if (uncertain) return res.end("[]");
     return res.end(JSON.stringify([{ payload }]));
+  }
+  if (path.endsWith("/blog_tags")) {
+    if (catalog.respond(req,res)) return;
+    return res.end("[]");
   }
   if (path.endsWith("/community_content")) {
     if (req.method === "POST") {
       profile = JSON.parse(body);
       return res.end(JSON.stringify(profile));
     }
+    if (catalog.respond(req, res)) return;
     return res.end(JSON.stringify(profile ? [profile] : []));
   }
   res.writeHead(404);
@@ -46,6 +68,8 @@ const child = spawn(
     windowsHide: true,
     env: {
       ...process.env,
+      SITE_URL: origin,
+      SITEMAP_CACHE_SECONDS: "3",
       SUPABASE_URL: url,
       SUPABASE_SECRET_KEY: "local-only",
       SUPABASE_PUBLISHABLE_KEY: "local-only",
@@ -65,8 +89,54 @@ try {
       await new Promise((r) => setTimeout(r, 200));
     }
   }
+  await p.route("**/*", (route) =>
+    new URL(route.request().url()).origin === origin
+      ? route.continue()
+      : route.abort(),
+  );
+  await catalog.run(origin, p);
+  await exercisePages(p, origin);
+  await p.goto(origin + "/", { waitUntil: "networkidle" });
+  await p.getByRole("button", { name: "Search", exact: true }).click();
+  await p
+    .getByRole("dialog", { name: "Search community" })
+    .getByRole("link", { name: /events/i })
+    .first()
+    .waitFor();
+  await p.keyboard.press("Escape");
+  await p.goto(origin + "/contact", { waitUntil: "networkidle" });
+  await p.locator('[name="name"]').fill("Local Test");
+  await p.locator('[name="email"]').fill("contact@example.invalid");
+  await p.locator('[name="interests"]').fill("Privacy request");
+  assert.equal(await p.locator('[name="consent"],[name="role"]').count(), 0);
+  await p.getByRole("button", { name: /Send/ }).click();
+  await p.getByText("Submission received.").waitFor();
+  assert.deepEqual(Object.keys(payload).sort(), [
+    "email",
+    "interests",
+    "name",
+    "type",
+  ]);
+  for (const width of [320, 390, 768, 1440]) {
+    await p.setViewportSize({ width, height: 840 });
+    assert(
+      await p.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth + 1,
+      ),
+      "Contact overflow at " + width,
+    );
+  }
+  await p.setViewportSize({ width: 390, height: 840 });
   await p.goto(origin + "/join", { waitUntil: "networkidle" });
-  await p.locator("input[type=file]").setInputFiles("360.jpg");
+  await p.locator("input[type=file]").setInputFiles({
+    name: "fixture.jpg",
+    mimeType: "image/jpeg",
+    buffer: await sharp({
+      create: { width: 360, height: 360, channels: 3, background: "#345" },
+    })
+      .jpeg()
+      .toBuffer(),
+  });
   await p.getByRole("img", { name: "Profile picture preview" }).waitFor();
   const fields = {
     name: "Local Test",
@@ -93,6 +163,13 @@ try {
   assert.equal(profile.links.LinkedIn, fields.linkedin);
   assert.equal(profile.links.Email, "mailto:" + fields.email);
   assert.ok(!JSON.stringify(profile).includes(fields.phone));
+  const index = await (await fetch(origin + "/api/search?q=@" + profile.slug)).json();
+  assert.deepEqual(Object.keys(index[0]).sort(), ["name", "path", "tag"]);
+  assert.ok(
+    (await (await fetch(origin + "/sitemap.xml")).text()).includes(
+      origin + "/builders/" + profile.slug,
+    ),
+  );
   await p.goto(origin + "/builders/" + profile.slug, {
     waitUntil: "networkidle",
   });
@@ -104,6 +181,29 @@ try {
   payload.showEmail = false;
   await review(client, id, "approve");
   assert.ok(!JSON.stringify(profile).includes(fields.email));
+  uncertain = true;
+  const upload = new FormData();
+  upload.set(
+    "payload",
+    JSON.stringify({
+      ...fields,
+      type: "join",
+      consent: true,
+      public: true,
+      volunteer: false,
+      speaker: false,
+    }),
+  );
+  upload.set("photo", new Blob([image], { type: "image/webp" }), "local.webp");
+  const failed = await fetch(origin + "/api/apply", {
+    method: "POST",
+    body: upload,
+  });
+  assert.equal(failed.status, 500);
+  assert.ok(recovery.application_id);
+  assert.equal(recovery.object_keys.length, 1);
+  assert.equal(storageDeletes, 0);
+  console.log("Uncertain submission retained for reconciliation");
   console.log(
     "Photo, draft access, approval, public links, private phone and hidden email passed",
   );
@@ -112,4 +212,5 @@ try {
   child.kill();
   mock.closeAllConnections();
   mock.close();
+  await catalog.close();
 }

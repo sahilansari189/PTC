@@ -81,6 +81,8 @@ export type Item = {
   tag: string;
   body: string;
   path: string;
+  starts_at?: string | null;
+  ends_at?: string | null;
   date: string;
   online: boolean;
   links: Record<string, string>;
@@ -130,3 +132,10 @@ export const items: Item[] = Object.entries(content).flatMap(
 );
 export const hasDetail = (x: Item) =>
   ["projects", "events", "builders", "blog"].includes(x.kind);
+
+export function excerpt(body: string) {
+  return body
+    .replace(/\[image:[1-6]\]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}

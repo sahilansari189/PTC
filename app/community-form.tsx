@@ -9,7 +9,7 @@ import { useWatch } from "react-hook-form";
 import { useState, useEffect, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Submission, schema } from "./schema";
+import { Submission, submissionSchema } from "./schema";
 export function Form({ type }: { type: string }) {
   const email = useContext(Membership);
   const path = usePathname();
@@ -34,13 +34,21 @@ function CheckRegistration({ email }: { email: string }) {
       if (profile.status === "unregistered") update("new");
       else router.replace("/dashboard");
     }
-    check().catch(() => { if (active) update("error"); });
-    return () => { active = false; };
+    check().catch(() => {
+      if (active) update("error");
+    });
+    return () => {
+      active = false;
+    };
   }, [email, router]);
   if (state === "new") return <Fields type="join" email={email} />;
-  return <p className="wrap" role="status">{state === "error"
-    ? "Could not check your registration. Please retry from your dashboard."
-    : "Checking your registration…"}</p>;
+  return (
+    <p className="wrap" role="status">
+      {state === "error"
+        ? "Could not check your registration. Please retry from your dashboard."
+        : "Checking your registration…"}
+    </p>
+  );
 }
 
 function Fields({ type, email }: { type: string; email?: string }) {
@@ -60,10 +68,11 @@ function Fields({ type, email }: { type: string; email?: string }) {
     handleSubmit,
     formState: { errors, isSubmitting },
   } = useForm<Submission>({
-    resolver: zodResolver(schema),
+    resolver: zodResolver(submissionSchema),
     defaultValues: {
       type,
       email: email ?? "",
+      role: "",
       volunteer: type === "volunteer",
       speaker: type === "speak",
       public: false,
@@ -132,6 +141,8 @@ function Fields({ type, email }: { type: string; email?: string }) {
                 return set(
                   "Choose a still JPEG, PNG or WebP up to 4 MB and 36 megapixels.",
                 );
+              if (r.status === 429)
+                return set("Submission limit reached. Please try again later.");
               if (r.status === 502)
                 return set("Photo upload failed. Please try again.");
 
@@ -235,15 +246,24 @@ function Fields({ type, email }: { type: string; email?: string }) {
                 ? "Publish my name, role, interests, photo, GitHub and LinkedIn after approval"
                 : "Show my profile publicly (optional)",
           }).map(([k, label], i) => {
+            if (
+              type === "contact" &&
+              !["name", "email", "interests"].includes(k)
+            )
+              return null;
             const field = k as keyof Submission;
             return (
               <label key={k}>
                 {i < 8 ? label : null}
-                <input
-                  type={i >= 8 ? "checkbox" : i === 1 ? "email" : "text"}
-                  readOnly={field === "email" && !!email}
-                  {...register(field)}
-                />
+                {field === "interests" && type === "contact" ? (
+                  <textarea rows={4} {...register("interests")} />
+                ) : (
+                  <input
+                    type={i >= 8 ? "checkbox" : i === 1 ? "email" : "text"}
+                    readOnly={field === "email" && !!email}
+                    {...register(field)}
+                  />
+                )}
                 {i >= 8 ? label : null}
                 {errors[field] && <b role="alert"> {errors[field]?.message}</b>}
               </label>

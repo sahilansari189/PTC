@@ -16,13 +16,15 @@ const types = {
 export function useInboxUpdates(db: SupabaseClient, user: string) {
   const [versions, change] = useState<Record<string, number>>({});
   const [read, mark] = useState<Record<string, number>>({});
-  const changes = Object.fromEntries(Object.entries(versions).filter(
-    ([type, version]) => read[type] !== version,
-  ));
+  const changes = Object.fromEntries(
+    Object.entries(versions).filter(
+      ([type, version]) => read[type] !== version,
+    ),
+  );
   const [live, connect] = useState(false);
   const [revision, bump] = useState(0);
   const seen = useCallback((type: string, version: number) => {
-    mark(old => old[type] === version ? old : { ...old, [type]: version });
+    mark((old) => (old[type] === version ? old : { ...old, [type]: version }));
   }, []);
   useEffect(() => {
     if (!user) return;
@@ -32,7 +34,9 @@ export function useInboxUpdates(db: SupabaseClient, user: string) {
     let serial = 0;
     async function watch() {
       try {
-        const { data: { session } } = await db.auth.getSession();
+        const {
+          data: { session },
+        } = await db.auth.getSession();
         if (!session || !active) return;
         const response = await fetch("/api/submissions?watch=1", {
           headers: { Authorization: "Bearer " + session.access_token },
@@ -42,17 +46,23 @@ export function useInboxUpdates(db: SupabaseClient, user: string) {
         if (!response.ok) throw Error();
         const { topic } = await response.json();
         if (!active || !topic) return;
-        channel = db.channel(topic)
+        channel = db
+          .channel(topic)
           .on("broadcast", { event: "changed" }, ({ payload }) => {
             const type = payload?.type;
-            if (!active || typeof type !== "string" || !Object.hasOwn(types, type)) return;
+            if (
+              !active ||
+              typeof type !== "string" ||
+              !Object.hasOwn(types, type)
+            )
+              return;
             const version = ++serial;
-            change(old => ({ ...old, [type]: version }));
+            change((old) => ({ ...old, [type]: version }));
           })
-          .subscribe(state => {
+          .subscribe((state) => {
             if (!active) return;
             connect(state === "SUBSCRIBED");
-            if (state === "SUBSCRIBED") bump(n => n + 1);
+            if (state === "SUBSCRIBED") bump((n) => n + 1);
           });
       } catch {
         if (active) timer = setTimeout(watch, 10000);
@@ -100,16 +110,20 @@ export default function Inbox({
   const { changes, live, revision, seen } = updates;
   const incoming = updates.versions[type] || 0;
   const [readError, setReadError] = useState("");
-  async function decide(id: string, decision: "approve" | "reject" | "revoke" | "restore", name?: string) {
+  async function decide(
+    id: string,
+    decision: "approve" | "reject" | "revoke" | "restore",
+    name?: string,
+  ) {
     if (
       !confirm(
         decision === "revoke"
           ? `Revoke approval for ${name}? This hides the profile and disables member editing. All saved details will be kept.`
           : decision === "restore"
-          ? `Reapprove ${name}? This republishes the saved Builders profile, including any edits and public links.`
-          : decision === "approve"
-          ? "Publish the previewed profile, including the selected contact links?"
-          : "Reject this profile request? The registration stays private.",
+            ? `Reapprove ${name}? This republishes the saved Builders profile, including any edits and public links.`
+            : decision === "approve"
+              ? "Publish the previewed profile, including the selected contact links?"
+              : "Reject this profile request? The registration stays private.",
       )
     )
       return;
@@ -132,7 +146,7 @@ export default function Inbox({
       if (!r.ok)
         throw Error(data?.error || "Unable to review. Check your access.");
       if (data.profile) onPublish(data.profile);
-      reload(i => i + 1);
+      reload((i) => i + 1);
     } catch (e) {
       fail(e instanceof Error ? e.message : "Review failed.");
     } finally {
@@ -174,22 +188,44 @@ export default function Inbox({
         if (incoming && page === 0) seen(type, incoming);
       }
     }
+    let failures = 0;
     async function sync() {
+      if (document.hidden) return;
       if (!active) return;
-      if (reading) { queued = true; return; }
+      if (reading) {
+        queued = true;
+        return;
+      }
       reading = true;
       clearTimeout(timer);
       try {
         await read();
+        failures = 0;
       } catch (e) {
-        if (active) setReadError(e instanceof Error ? e.message : "Unable to load submissions.");
+        failures = Math.min(failures + 1, 4);
+        if (active)
+          setReadError(
+            e instanceof Error ? e.message : "Unable to load submissions.",
+          );
       } finally {
         reading = false;
-        if (active) timer = setTimeout(sync, queued ? 0 : live ? 45000 : 5000);
+        if (active)
+          timer = setTimeout(
+            sync,
+            queued
+              ? 0
+              : failures
+                ? Math.min(60000, 5000 * 2 ** failures)
+                : live
+                  ? 45000
+                  : 5000,
+          );
         queued = false;
       }
     }
-    const resume = () => { if (!document.hidden) void sync(); };
+    const resume = () => {
+      if (!document.hidden) void sync();
+    };
     window.addEventListener("online", resume);
     document.addEventListener("visibilitychange", resume);
     void sync();
@@ -223,22 +259,34 @@ export default function Inbox({
         >
           {Object.entries(types).map(([k, v]) => (
             <option key={k} value={k}>
-              {v}{changes[k] ? " · Updated" : ""}
+              {v}
+              {changes[k] ? " · Updated" : ""}
             </option>
           ))}
         </select>
         <span role="status">
-          {error || readError || (result ? result.count + " received" : "Loading…")}
+          {error ||
+            readError ||
+            (result ? result.count + " received" : "Loading…")}
         </span>
       </div>
       {page > 0 && !!changes[type] && (
-        <button onClick={() => { move(0); reset(); }}>View latest submissions</button>
+        <button
+          onClick={() => {
+            move(0);
+            reset();
+          }}
+        >
+          View latest submissions
+        </button>
       )}
       {result?.count === 0 && <p>No submissions yet.</p>}
       {result?.rows.map(({ id, created_at, payload: p, status }) => (
         <details key={id} className="submission">
           <summary>
-            {p.name} · {p.role} {type === "join" && <small> · {status}</small>}
+            {p.name}
+            {p.role && " · " + p.role}{" "}
+            {type === "join" && <small> · {status}</small>}
             <br />
             <span>
               {new Date(created_at).toLocaleString("en-IN", {
@@ -248,19 +296,23 @@ export default function Inbox({
             </span>
           </summary>
           <dl>
-            {Object.entries({
-              Email: p.email,
-              WhatsApp: p.phone,
-              "College or company": p.company,
-              [type === "join" ? "Technology interests" : "Message"]:
-                p.interests,
-              GitHub: p.github,
-              LinkedIn: p.linkedin,
-              Volunteer: p.volunteer,
-              Speaker: p.speaker,
-              "Communications consent": p.consent,
-              "Public profile opt-in": p.public,
-            }).map(([key, val]) => (
+            {Object.entries(
+              type === "contact"
+                ? { Email: p.email, Message: p.interests }
+                : {
+                    Email: p.email,
+                    WhatsApp: p.phone,
+                    "College or company": p.company,
+                    [type === "join" ? "Technology interests" : "Message"]:
+                      p.interests,
+                    GitHub: p.github,
+                    LinkedIn: p.linkedin,
+                    Volunteer: p.volunteer,
+                    Speaker: p.speaker,
+                    "Communications consent": p.consent,
+                    "Public profile opt-in": p.public,
+                  },
+            ).map(([key, val]) => (
               <div key={key}>
                 <dt>{key}</dt>
                 <dd>
@@ -321,17 +373,26 @@ export default function Inbox({
               <a href="/builders" target="_blank" rel="noopener">
                 View Builders ↗
               </a>
-              <button className="btn" disabled={pending}
-                onClick={() => decide(id, "revoke", p.name)}>
+              <button
+                className="btn"
+                disabled={pending}
+                onClick={() => decide(id, "revoke", p.name)}
+              >
                 Revoke approval
               </button>
             </div>
           )}
           {type === "join" && status === "Unpublished" && p.public && (
             <div className="review">
-              <p>The profile is hidden. Review the saved draft in Builders before republishing. It may differ from this registration.</p>
-              <button className="btn primary" disabled={pending}
-                onClick={() => decide(id, "restore", p.name)}>
+              <p>
+                The profile is hidden. Review the saved draft in Builders before
+                republishing. It may differ from this registration.
+              </p>
+              <button
+                className="btn primary"
+                disabled={pending}
+                onClick={() => decide(id, "restore", p.name)}
+              >
                 Reapprove & publish
               </button>
             </div>

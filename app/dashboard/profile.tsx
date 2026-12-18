@@ -112,10 +112,12 @@ function Editor({ db, email }: { db: SupabaseClient; email: string }) {
     let topic = "";
     let channel: ReturnType<typeof db.channel> | undefined;
     let timer: ReturnType<typeof setTimeout>;
-    let connected = false;
+    let connected = false,
+      failures = 0;
     // The event only invalidates the snapshot. Only the authenticated API
     // decides access. Serialize checks and replay changes received mid-read.
     async function sync() {
+      if (document.hidden) return;
       if (!active) return;
       if (reading) {
         queued = true;
@@ -126,6 +128,7 @@ function Editor({ db, email }: { db: SupabaseClient; email: string }) {
       let retry = false;
       try {
         const next = await request(db, email);
+        failures = 0;
         if (!active) return;
         if (next.status !== status) {
           status = next.status;
@@ -148,6 +151,7 @@ function Editor({ db, email }: { db: SupabaseClient; email: string }) {
         }
       } catch (e) {
         retry = true;
+        failures = Math.min(failures + 1, 4);
         if (active && !status)
           tell(e instanceof Error ? e.message : "Retrying…");
       } finally {
@@ -155,7 +159,13 @@ function Editor({ db, email }: { db: SupabaseClient; email: string }) {
         if (active) {
           timer = setTimeout(
             sync,
-            queued ? 0 : retry || !connected ? 5000 : 45000,
+            queued
+              ? 0
+              : retry
+                ? Math.min(60000, 5000 * 2 ** failures)
+                : !connected
+                  ? 5000
+                  : 45000,
           );
           queued = false;
         }
