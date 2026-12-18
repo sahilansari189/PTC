@@ -1,3 +1,4 @@
+import { boundedBody } from "../../bounded-body";
 import { database } from "../../database";
 import { memberTopic } from "../../member-events";
 import { builderId } from "../submissions/review";
@@ -117,9 +118,15 @@ async function handle(r: Request) {
       available: !match.data || match.data.builder_id === profile.id,
     });
   }
+  const bounded = await boundedBody(r, maxBytes + 65536, ["form"]);
+  if (bounded instanceof Response) return bounded;
+  r = bounded;
   const size = Number(r.headers.get("content-length"));
   if (!size || size > maxBytes + 65536)
     return fail("Upload a picture up to 4 MB.", 413);
+  const quota = await server.rpc("member_write_allowed", { owner_id: user.id });
+  if (quota.error) return unavailable();
+  if (quota.data !== true) return fail("Please wait a minute before saving again.", 429);
   const form = await r.formData().catch(() => null);
   if (
     !form ||
@@ -203,6 +210,9 @@ async function handle(r: Request) {
     })
     .eq("id", builderId(registration.id))
     .eq("slug", profile.slug)
+    .eq("name", profile.name)
+    .eq("tag", profile.tag)
+    .eq("open", profile.open)
     .eq("kind", "builders")
     .eq("profile_consent", true)
     .eq("published", true)

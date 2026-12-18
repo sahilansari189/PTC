@@ -141,6 +141,8 @@ function Fields({ type, email }: { type: string; email?: string }) {
                 return set(
                   "Choose a still JPEG, PNG or WebP up to 4 MB and 36 megapixels.",
                 );
+              if (r.status === 409)
+                return set("Please sign in and check your dashboard or contact an organizer.");
               if (r.status === 429)
                 return set("Submission limit reached. Please try again later.");
               if (r.status === 502)
@@ -149,7 +151,7 @@ function Fields({ type, email }: { type: string; email?: string }) {
               set(
                 r.status === 201
                   ? type === "join"
-                    ? "Registration saved. Public profiles require approval. WhatsApp stays private."
+                    ? "Registration saved. Sign in and open your dashboard to verify your registration before approval. WhatsApp stays private."
                     : "Submission received."
                   : r.status === 503
                     ? "Submissions are offline. Nothing was saved."

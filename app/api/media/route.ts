@@ -1,3 +1,4 @@
+import { boundedBody } from "../../bounded-body";
 import { database } from "../../database";
 import {
   articleLimit,
@@ -59,6 +60,9 @@ export async function POST(r: Request) {
   if (!(await authorized(r))) return fail(403);
   const kind = new URL(r.url).searchParams.get("kind") || "";
   if (!Object.hasOwn(mediaLabels, kind)) return fail(400);
+  const bounded = await boundedBody(r, maxBytes, ["image"]);
+  if (bounded instanceof Response) return bounded;
+  r = bounded;
   const size = Number(r.headers.get("content-length"));
   if (!size || size > maxBytes) return fail(413);
   let image: Buffer;

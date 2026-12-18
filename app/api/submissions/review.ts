@@ -31,50 +31,20 @@ export async function review(
   if (decision !== "revoke" && p.public !== true)
     throw Error("Public profile consent is required.");
   const profileId = builderId(id);
-  // Change visibility in one conditional write. Never rebuild an edited
-  // profile from the original application or overwrite a newer decision.
-  if (decision === "revoke" || decision === "restore") {
-    const publish = decision === "restore";
-    const update = server
-      .from("community_content")
-      .update({ published: publish })
-      .eq("id", profileId)
-      .eq("kind", "builders")
-      .eq("published", !publish);
-    if (publish) update.eq("profile_consent", true);
-    const result = await update.select("*").maybeSingle();
-    if (result.error || !result.data)
-      throw Error("Could not change approval. Refresh and check profile status and consent.");
+  async function commit(candidate: { slug: string; links: Record<string, string> } | null) {
+    const actor = process.env.INBOX_ADMIN_ID;
+    if (!actor) throw Error("Inbox administrator unavailable.");
+    const result = await server.rpc("review_membership", {
+      actor, registration: id, decision, expected: p, candidate,
+    });
+    if (result.error)
+      throw Error(result.error.code === "PT409"
+        ? "Ask the member to sign in and open their dashboard before publication."
+        : "Review could not be completed. Refresh the inbox to check the current status.");
     await onChange?.(p.email);
     return result.data;
   }
-  const current = await server
-    .from("community_content")
-    .select("*")
-    .eq("id", profileId)
-    .maybeSingle();
-  if (current.error) throw Error("Unable to check existing profile.");
-  if (current.data) {
-    if (
-      decision === "approve" &&
-      current.data.kind === "builders" &&
-      current.data.published &&
-      current.data.profile_consent
-    )
-      return current.data;
-    throw Error("This profile already exists. Manage it in Builders.");
-  }
-  if (decision === "reject") {
-    const result = await server
-      .from("applications")
-      .update({ payload: { ...p, review: "rejected" } })
-      .eq("id", id)
-      .select("id")
-      .single();
-    if (result.error) throw Error("Could not record rejection.");
-    await onChange?.(p.email);
-    return null;
-  }
+  if (decision !== "approve") return commit(null);
   const fields = [p.name, p.role, p.interests];
   if (
     fields.some(
@@ -121,23 +91,5 @@ export async function review(
       .replace(/[^a-z0-9]+/g, "-")
       .slice(0, 60)
       .replace(/^-|-$/g, "") || "builder";
-  const { data: profile, error: failure } = await server
-    .from("community_content")
-    .insert({
-      id: profileId,
-      kind: "builders",
-      slug: prefix + "-" + profileId.slice(0, 8),
-      name: p.name.trim(),
-      tag: p.role.trim(),
-      body: p.interests.trim(),
-      links,
-      published: true,
-      profile_consent: true,
-    })
-    .select("*")
-    .single();
-  if (failure)
-    throw Error("Could not publish. Refresh to check the registration status.");
-  await onChange?.(p.email);
-  return profile;
+  return commit({ slug: prefix + "-" + profileId.slice(0, 8), links });
 }

@@ -1,3 +1,4 @@
+import { boundedBody } from "../../bounded-body";
 import { storeSubmission, discardDraftFiles } from "../../submission-store";
 import { articleLimit, maxBytes } from "../../media";
 import { optimize } from "../../photo";
@@ -47,6 +48,9 @@ async function access(request: Request, admin = false) {
 export async function POST(request: Request) {
   const auth = await access(request);
   if (auth instanceof Response) return auth;
+  const bounded = await boundedBody(request, maxBytes + 200000, ["form", "json"]);
+  if (bounded instanceof Response) return bounded;
+  request = bounded;
   if (Number(request.headers.get("content-length")) > maxBytes + 200000)
     return fail("Article is too large.", 413);
   let input: unknown;
@@ -165,6 +169,9 @@ export async function GET(request: Request) {
 export async function PATCH(request: Request) {
   const auth = await access(request, true);
   if (auth instanceof Response) return auth;
+  const bounded = await boundedBody(request, 4096, ["json"]);
+  if (bounded instanceof Response) return bounded;
+  request = bounded;
   const parsed = z
     .object({ id: z.uuid(), decision: z.enum(["approve", "reject"]) })
     .strict()

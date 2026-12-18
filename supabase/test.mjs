@@ -103,6 +103,9 @@ try {
     [{ slug: "c" }],
   );
   await db.exec("reset role");
+  await db.exec(
+    `insert into applications(payload) values ('{"type":"join","email":"double@example.invalid"}'),('{"type":"join","email":"DOUBLE@example.invalid"}')`,
+  );
   const dir = new URL("./migrations/", import.meta.url);
   for (const file of (await readdir(dir))
     .filter((f) => f.endsWith(".sql") && f > "202612150002_admin.sql")
@@ -142,9 +145,6 @@ try {
   );
   await db.exec(
     "reset role;insert into auth.users(id,email,email_confirmed_at) values ('00000000-0000-4000-8000-000000000002','double@example.invalid',now());set role service_role;",
-  );
-  await db.exec(
-    `insert into applications(payload) values ('{"type":"join","email":"double@example.invalid"}'),('{"type":"join","email":"DOUBLE@example.invalid"}')`,
   );
   await assert.rejects(
     db.query("select resolve_registration($1)", [

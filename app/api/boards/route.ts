@@ -1,3 +1,4 @@
+import { boundedBody } from "../../bounded-body";
 import { z } from "zod";
 import { boardPage } from "../../boards";
 
@@ -20,6 +21,9 @@ const requestSchema = z.object({
   paths: z.array(z.string().max(512)).max(5000),
 });
 export async function POST(request: Request) {
+  const bounded = await boundedBody(request, 512 * 1024, ["json"]);
+  if (bounded instanceof Response) return bounded;
+  request = bounded;
   const input = requestSchema.safeParse(await request.json().catch(() => null));
   if (!input.success) return Response.json(null, { status: 400 });
   const { kind, q, tag, offset, home, paths } = input.data;

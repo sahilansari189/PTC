@@ -173,7 +173,7 @@ export async function smoke(db, url, pub, secret) {
       step = decision;
       await call(
         "/api/submissions",
-        admin,
+        { ...admin, "Content-Type": "application/json" },
         JSON.stringify({ id: entry.id, decision }),
       );
     };

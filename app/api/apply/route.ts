@@ -1,3 +1,4 @@
+import { boundedBody } from "../../bounded-body";
 import { storeSubmission } from "../../submission-store";
 import { optimize } from "../../photo";
 import { notifyInbox, notifyMember } from "../../member-events";
@@ -5,6 +6,9 @@ import { maxBytes } from "../../media";
 import { contactSchema, submissionSchema } from "../../schema";
 import { database } from "../../database";
 export async function POST(r: Request) {
+  const bounded = await boundedBody(r, maxBytes + 65536, ["form", "json"]);
+  if (bounded instanceof Response) return bounded;
+  r = bounded;
   const multipart = r.headers
     .get("content-type")
     ?.startsWith("multipart/form-data");
@@ -55,6 +59,7 @@ export async function POST(r: Request) {
     ? { ...data.data, photo: "/api/media?key=" + key }
     : data.data;
   const error = await storeSubmission(db, payload, key ? [key] : []);
+  if (error?.code === "PT409") return new Response(null, { status: 409 });
   if (error?.code === "PT429") return new Response(null, { status: 429 });
   if (error)
     console.error("application.insert", {

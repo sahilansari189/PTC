@@ -1,3 +1,4 @@
+import { boundedBody } from "../../bounded-body";
 import { review, builderId } from "./review";
 import { inboxTopic, notifyInbox, notifyMember } from "../../member-events";
 import { z } from "zod";
@@ -13,7 +14,7 @@ async function authorize(r: Request) {
   const {
     data: { user },
   } = await auth.auth.getUser(token);
-  if (!user || user.id !== process.env.INBOX_ADMIN_ID)
+  if (!user?.email_confirmed_at || user.id !== process.env.INBOX_ADMIN_ID)
     return new Response(null, { status: 403 });
   const member = await server
     .from("content_admins")
@@ -85,6 +86,9 @@ export async function GET(r: Request) {
 export async function POST(r: Request) {
   const server = await authorize(r);
   if (server instanceof Response) return server;
+  const bounded = await boundedBody(r, 4096, ["json"]);
+  if (bounded instanceof Response) return bounded;
+  r = bounded;
   const parsed = z
     .object({ id: z.uuid(), decision: z.enum(["approve", "reject", "revoke", "restore"]) })
     .strict()
@@ -101,7 +105,7 @@ export async function POST(r: Request) {
   } catch (e) {
     return Response.json(
       { error: e instanceof Error ? e.message : "Review failed." },
-      { status: 409 },
+      { status: 409, headers: { "Cache-Control": "private, no-store" } },
     );
   }
 }

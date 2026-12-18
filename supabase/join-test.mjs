@@ -4,7 +4,7 @@ import { createServer } from "node:http";
 import { spawn } from "node:child_process";
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
-import { review } from "../app/api/submissions/review.ts";
+import { builderId, review } from "../app/api/submissions/review.ts";
 import { createClient } from "@supabase/supabase-js";
 const origin = "http://127.0.0.1:3227",
   url = "http://127.0.0.1:3228";
@@ -19,6 +19,13 @@ const mock = createServer(async (req, res) => {
   res.setHeader("Content-Type", "application/json");
   if(path.endsWith("/rpc/home_boards") || path.endsWith("/rpc/board_page")){
     return res.end(JSON.stringify(await catalog.rpc(path,JSON.parse(body.toString()||"{}"))));
+  }
+  if (path.endsWith("/rpc/review_membership")) {
+    const input = JSON.parse(body);
+    assert.equal(input.actor, process.env.INBOX_ADMIN_ID);
+    profile = { ...input.candidate, id: builderId(input.registration), kind: "builders",
+      name: payload.name, tag: payload.role, body: payload.interests, published: true, profile_consent: true };
+    return res.end(JSON.stringify(profile));
   }
   if (path.endsWith("/media_reconciliation")) {
     recovery = JSON.parse(body);
@@ -94,6 +101,18 @@ try {
       ? route.continue()
       : route.abort(),
   );
+  for (const [path, method, status] of [
+    ["member", "GET", 401], ["member", "POST", 401],
+    ["articles", "GET", 401], ["articles", "PATCH", 401],
+    ["submissions", "GET", 403], ["submissions", "POST", 403],
+    ["media", "POST", 403], ["media", "DELETE", 403],
+    ["blog?offset=-1", "GET", 400], ["search?q=" + "a".repeat(101), "GET", 400],
+    ["apply", "POST", 415], ["boards", "POST", 415],
+  ]) {
+    const response = await fetch(origin + "/api/" + path, { method });
+    assert.equal(response.status, status, method + " " + path);
+  }
+  console.log("Local signed-out states and API input contracts passed");
   await catalog.run(origin, p);
   await exercisePages(p, origin);
   await p.goto(origin + "/", { waitUntil: "networkidle" });
@@ -155,6 +174,7 @@ try {
   await p.getByText(/Registration saved/).waitFor();
   assert.equal(image.subarray(8, 12).toString(), "WEBP");
   assert.equal((await fetch(origin + payload.photo)).status, 404);
+  process.env.INBOX_ADMIN_ID = crypto.randomUUID();
   const client = createClient(url, "local-only");
   const id = crypto.randomUUID();
   await review(client, id, "approve");
