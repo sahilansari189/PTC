@@ -72,13 +72,9 @@ export async function syntheticCatalog() {
       ),
     );
   await db.exec(
-    "create role anon; create role authenticated; create role service_role bypassrls;",
+    "create role anon; create role authenticated; create role service_role bypassrls; create schema auth; create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz); create function auth.uid() returns uuid language sql stable as $$ select null::uuid $$;",
   );
-  await migrate("202612150001_ptc.sql");
-  await db.exec(
-    "alter table community_content add column starts_at timestamptz, add column ends_at timestamptz;",
-  );
-  await migrate("202612170003_boards.sql");
+  for (const file of ["202612150001_ptc.sql","202612150002_admin.sql","202612160001_directory.sql","202612170001_readiness.sql","202612170002_blog_tags.sql","202612170003_boards.sql","202612180001_membership.sql","202612180002_write_budgets.sql","202612180003_publication_authors.sql","202612180004_author_boards.sql","202612180005_owned_publications.sql","202612180006_verified_publication_review.sql"]) await migrate(file);
   let visibleBuilder = false;
   let size = 0,
     reads = 0;
@@ -284,6 +280,39 @@ export async function syntheticCatalog() {
       await dialog.getByAltText("Photo 25").waitFor();
       await page.keyboard.press("Escape");
       console.log("Gallery navigation across pages passed");
+      await db.exec(`reset role;
+        insert into community_content(kind,slug,name,tag,body,published,profile_consent,open,links) values
+        ('builders','pictured-builder','Asha Kumar','Full Stack Developer','Builds open source software.',true,true,true,
+          '{"Image":"/api/media?key=builders/00000000-0000-4000-8000-000000000001.webp","GitHub":"https://github.com/example"}'),
+        ('builders','missing-builder','A Rather Long Multi Word Name',repeat('Long engineering role ',12),repeat('Long builder description ',25),true,true,false,'{}'),
+        ('builders','failed-builder','Neha Singh','','',true,true,false,
+          '{"Image":"/api/media?key=builders/00000000-0000-4000-8000-000000000002.webp"}');
+        set role anon;`);
+      await page.route("**/api/media?key=builders/**", route => route.request().url().includes("000000000002")
+        ? route.abort()
+        : route.fulfill({status:200,contentType:"image/svg+xml",body:'<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>'}));
+      for (const width of [1440,768,390,320]) {
+        await page.setViewportSize({width,height:840});
+        await page.goto(origin+"/builders",{waitUntil:"networkidle"});
+        const cards=page.locator('[data-board="builders"] .builderCard');
+        assert.equal(await cards.count(),3);
+        const avatars=cards.locator(".builderAvatar");
+        for (const avatar of await avatars.all()) {
+          const bounds=await avatar.evaluate(node=>({width:getComputedStyle(node).width,height:getComputedStyle(node).height}));
+          assert.equal(bounds.width,"120px");
+          assert.equal(bounds.height,"120px");
+        }
+        const fallback=cards.filter({hasText:"A Rather Long Multi Word Name"}).locator(".builderAvatar");
+        assert.equal((await fallback.textContent()).trim(),"AR");
+        const failed=cards.filter({hasText:"Neha Singh"}).locator(".builderAvatar");
+        await failed.scrollIntoViewIfNeeded();
+        await failed.getByText("NS").waitFor();
+        assert.equal(await cards.filter({hasText:"Asha Kumar"}).getByRole("link",{name:"GitHub ↗"}).count(),1);
+        assert.equal(await cards.filter({hasText:"A Rather Long Multi Word Name"}).locator(".builderSocials").count(),0);
+        assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));
+      }
+      await db.exec("reset role; delete from community_content where kind='builders' and slug in ('pictured-builder','missing-builder','failed-builder'); set role anon");
+      console.log("Builder cards, initial fallbacks, failed images and responsive layouts passed");
       size = 0;
     },
   };

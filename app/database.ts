@@ -60,16 +60,19 @@ export function database(access: "read" | "submit") {
     },
   });
 }
-const links = z.record(
-  z.string(),
-  z.union([
-    z.url({ protocol: /^https?$/ }),
-    z.string().regex(mediaPath),
-    z.string().regex(/^mailto:[^\s@?&#%]+@[^\s@?&#%]+$/),
-  ]),
-);
+const link = z.union([
+  z.url({ protocol: /^https?$/ }),
+  z.string().regex(mediaPath),
+  z.string().regex(/^mailto:[^\s@?&#%]+@[^\s@?&#%]+$/),
+]);
 export function cleanLinks(value: unknown) {
-  return links.safeParse(value).data ?? {};
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  return Object.fromEntries(
+    Object.entries(value).flatMap(([key, candidate]) => {
+      const parsed = link.safeParse(candidate);
+      return parsed.success ? [[key, parsed.data]] : [];
+    }),
+  );
 }
 type BlogQuery = { offset: number; term: string; tag: string };
 export async function blogTags(): Promise<string[]> {
@@ -120,7 +123,7 @@ export const catalog = cache(
       let query = db
         .from("community_content")
         .select(
-          "kind,slug,name,tag,body,date,starts_at,ends_at,author,venue,online,featured,open,links",
+          "kind,slug,name,tag,body,date,starts_at,ends_at,author,venue,online,featured,open,links,author_id",
         )
         .eq("published", true)
         .or("kind.neq.builders,profile_consent.eq.true");
@@ -144,14 +147,42 @@ export const catalog = cache(
         console.error("Community content unavailable", error.code);
         return { items: [], failed: true };
       }
-      for (const { slug, ...row } of data) {
+      const authorIds = [
+        ...new Set(
+          data.flatMap((row) => (row.author_id ? [row.author_id] : [])),
+        ),
+      ];
+      const authorProfiles = new Map<
+        string,
+        NonNullable<Item["authorProfile"]>
+      >();
+      if (authorIds.length) {
+        const authors = await db
+          .from("community_content")
+          .select("id,name,slug,links")
+          .in("id", authorIds)
+          .eq("kind", "builders")
+          .eq("published", true)
+          .eq("profile_consent", true);
+        if (authors.error) return { items: [], failed: true };
+        for (const profile of authors.data)
+          authorProfiles.set(profile.id, {
+            name: profile.name,
+            username: profile.slug,
+            image: cleanLinks(profile.links).Image || "",
+          });
+      }
+      for (const { slug, author_id, ...row } of data) {
+        const profile = author_id ? authorProfiles.get(author_id) : undefined;
         const index = counts.get(row.kind) ?? 0;
         counts.set(row.kind, index + 1);
         items.push({
           ...row,
+          author: author_id && !profile ? "Community member" : row.author,
+          authorProfile: profile ?? null,
           index: index + (page?.offset ?? 0),
           date: row.date ?? "",
-          links: links.safeParse(row.links).data ?? {},
+          links: cleanLinks(row.links),
           path: "/" + row.kind + "/" + slug,
         });
       }
