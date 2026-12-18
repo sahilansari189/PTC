@@ -10,6 +10,7 @@ const origin = "http://127.0.0.1:3227",
   url = "http://127.0.0.1:3228";
 let payload, image, profile, recovery, uncertain, budgetDenied, submissionCode;
 let storageDeletes = 0;
+let legacyPublicationSchema = false;
 const catalog = await syntheticCatalog();
 const mock = createServer(async (req, res) => {
   const parts = [];
@@ -62,6 +63,17 @@ const mock = createServer(async (req, res) => {
     return res.end("[]");
   }
   if (path.endsWith("/community_content")) {
+    const params = new URL(req.url, url).searchParams;
+    const fields = params.get("select")?.split(",");
+    if (legacyPublicationSchema && fields?.includes("author_id")) {
+      res.statusCode = 400;
+      return res.end(JSON.stringify({ code: "42703", message: "column community_content.author_id does not exist" }));
+    }
+    if (legacyPublicationSchema && params.get("kind") === "eq.blog") {
+      assert.equal(params.get("published"), "eq.true");
+      return res.end(JSON.stringify([{ kind: "blog", slug: "old-post", name: "Legacy public post",
+        tag: "Article", date: "2026-12-01", author: "Unverified legacy byline", body: "A public legacy article.", links: {} }]));
+    }
     if (req.method === "POST") {
       profile = JSON.parse(body);
       return res.end(JSON.stringify(profile));
@@ -89,18 +101,29 @@ const child = spawn(
   },
 );
 let browser;
-try {
+async function verifyListings() {
+  legacyPublicationSchema = true;
+  for (const path of ["/", "/events", "/builders"]) {
+    const response = await fetch(origin + path);
+    assert.equal(response.status, 200, path);
+    assert.doesNotMatch(await response.text(), /Community listings are temporarily unavailable/, path);
+  }
+  for (const path of ["/blog", "/blog/old-post"]) {
+    const response = await fetch(origin + path);
+    const html = await response.text();
+    assert.equal(response.status, 200, path);
+    assert.match(html, /Legacy public post/, path);
+    assert.match(html, /Community member/, path);
+    assert.doesNotMatch(html, /Unverified legacy byline|Community (listings are|content is) temporarily unavailable/, path);
+  }
+  legacyPublicationSchema = false;
+  console.log("Guest boards and public blog stay available without the publication author column");
+}
+
+async function verifyBrowser() {
   browser = await chromium.launch({ channel: "chrome" });
   const p = await browser.newPage({ viewport: { width: 390, height: 840 } });
   p.setDefaultTimeout(6000);
-  for (let n = 0; n < 20; n++) {
-    try {
-      await fetch(origin + "/join");
-      break;
-    } catch {
-      await new Promise((r) => setTimeout(r, 200));
-    }
-  }
   await p.route("**/*", (route) =>
     new URL(route.request().url()).origin === origin
       ? route.continue()
@@ -247,6 +270,19 @@ try {
   console.log(
     "Photo, draft access, approval, public links, private phone and hidden email passed",
   );
+}
+
+try {
+  for (let n = 0; n < 20; n++) {
+    try {
+      await fetch(origin + "/join");
+      break;
+    } catch {
+      await new Promise((r) => setTimeout(r, 200));
+    }
+  }
+  await verifyListings();
+  if (!process.argv.includes("--listings-only")) await verifyBrowser();
 } finally {
   await browser?.close();
   child.kill();

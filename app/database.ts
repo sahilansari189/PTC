@@ -74,6 +74,20 @@ export function cleanLinks(value: unknown) {
     }),
   );
 }
+const catalogFields =
+  "kind,slug,name,tag,body,date,starts_at,ends_at,author,venue,online,featured,open,links";
+const publicationFields = `${catalogFields},author_id` as const;
+
+type CatalogRow = Omit<
+  Item,
+  "index" | "path" | "date" | "links" | "authorProfile"
+> & {
+  slug: string;
+  date: string | null;
+  links: unknown;
+  author_id?: string | null;
+};
+
 type BlogQuery = { offset: number; term: string; tag: string };
 export async function blogTags(): Promise<string[]> {
   const db = database("read");
@@ -119,32 +133,48 @@ export const catalog = cache(
       };
     const items: Item[] = [];
     const counts = new Map<string, number>();
-    for (;;) {
+    let usePublicationAuthors = scope === "blog";
+    const fetchBatch = (start: number, includeAuthorId: boolean) => {
       let query = db
         .from("community_content")
-        .select(
-          "kind,slug,name,tag,body,date,starts_at,ends_at,author,venue,online,featured,open,links,author_id",
-        )
+        .select(includeAuthorId ? publicationFields : catalogFields)
         .eq("published", true)
-        .or("kind.neq.builders,profile_consent.eq.true");
-      query = query.eq("kind", scope);
+        .or("kind.neq.builders,profile_consent.eq.true")
+        .eq("kind", scope);
       if (slug) query = query.eq("slug", slug);
       if (page?.tag) query = query.eq("tag", page.tag);
       if (page?.term) {
         const value = pattern(page.term);
+        const fields = includeAuthorId
+          ? ["name", "body", "tag", "author"]
+          : ["name", "body", "tag"];
         query = query.or(
-          ["name", "body", "tag", "author"]
-            .map((field) => field + ".ilike." + value)
-            .join(","),
+          fields.map((field) => field + ".ilike." + value).join(","),
         );
       }
-      const start = page?.offset ?? items.length;
-      const { data, error } = await query
+      return query
         .order("created_at", { ascending: false })
         .order("id")
-        .range(start, start + (page ? 24 : 499));
-      if (error) {
-        console.error("Community content unavailable", error.code);
+        .range(start, start + (page ? 24 : 499))
+        .overrideTypes<CatalogRow[], { merge: false }>();
+    };
+    for (;;) {
+      const start = page?.offset ?? items.length;
+      let { data, error } = await fetchBatch(start, usePublicationAuthors);
+      // During a partial rollout, keep public posts readable without asserting
+      // an unverified byline. Do not mask authorization or availability errors.
+      if (
+        usePublicationAuthors &&
+        start === (page?.offset ?? 0) &&
+        error?.code === "42703" &&
+        /\bauthor_id\b/i.test(error.message)
+      ) {
+        console.warn("Publication author migration missing");
+        usePublicationAuthors = false;
+        ({ data, error } = await fetchBatch(start, false));
+      }
+      if (error || !data) {
+        console.error("Community content unavailable", error?.code);
         return { items: [], failed: true };
       }
       const authorIds = [
@@ -178,7 +208,11 @@ export const catalog = cache(
         counts.set(row.kind, index + 1);
         items.push({
           ...row,
-          author: author_id && !profile ? "Community member" : row.author,
+          author:
+            scope === "blog" &&
+            (!usePublicationAuthors || (author_id && !profile))
+              ? "Community member"
+              : row.author,
           authorProfile: profile ?? null,
           index: index + (page?.offset ?? 0),
           date: row.date ?? "",
