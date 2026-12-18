@@ -1,6 +1,7 @@
 import { PGlite } from "@electric-sql/pglite";
 import { readFile, readdir } from "node:fs/promises";
 import assert from "node:assert/strict";
+import { builderId } from "../app/api/submissions/review.ts";
 const db = new PGlite();
 try {
   await db.exec(
@@ -152,7 +153,8 @@ try {
     ]),
     /Review registration/,
   );
-  const post = `insert into applications(payload) values ('{"type":"article","owner":"00000000-0000-4000-8000-000000000002","review":"pending","title":"Fixture article","author":"Fixture","body":"A synthetic article for testing.","tag":"Article","images":[]}')`;
+  await db.query("insert into community_content(id,kind,slug,name,tag,body,published,profile_consent) values ($1,'builders','writer-fixture','Fixture','Designer','Local',true,true)",[builderId(first)]);
+  const post = `insert into applications(payload) values ('{"type":"article","owner":"00000000-0000-4000-8000-000000000001","review":"pending","title":"Fixture article","author":"Fixture","body":"A synthetic article for testing.","tag":"Article","images":[]}')`;
   for (let i = 0; i < 10; i++) await db.exec(post);
   await assert.rejects(db.exec(post), /Daily writing limit|Submission limit/);
   await db.exec(

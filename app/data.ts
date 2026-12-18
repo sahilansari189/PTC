@@ -87,6 +87,7 @@ export type Item = {
   online: boolean;
   links: Record<string, string>;
   author: string;
+  authorProfile?: { name: string; username: string; image?: string } | null;
   index: number;
   featured?: boolean;
   open?: boolean;

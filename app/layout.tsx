@@ -10,6 +10,7 @@ import "./hero.css";
 import "./home.css";
 import "./pages.css";
 import "./motion.css";
+import "./builder-card.css";
 import { Shell } from "./ui";
 export const metadata = {
   metadataBase: new URL(siteUrl()),

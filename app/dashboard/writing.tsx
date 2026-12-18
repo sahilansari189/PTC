@@ -2,15 +2,29 @@ import { articleLimit, maxBytes } from "../media";
 import { useRef, useState, useEffect, type FormEvent } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { articles, type SubmissionRow } from "../articles";
+import { AuthorLine, type AuthorProfile } from "../builder-card";
+import Link from "next/link";
 function Preview({ file }: { file: File }) {
   const preview = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const url = URL.createObjectURL(file);
-    if (preview.current) preview.current.style.backgroundImage = "url("+url+")";
+    if (preview.current)
+      preview.current.style.backgroundImage = "url(" + url + ")";
     return () => URL.revokeObjectURL(url);
   }, [file]);
-  return <div ref={preview} role="img" aria-label={file.name}
-    style={{height:240,backgroundPosition:"center",backgroundSize:"contain",backgroundRepeat:"no-repeat"}}/>;
+  return (
+    <div
+      ref={preview}
+      role="img"
+      aria-label={file.name}
+      style={{
+        height: 240,
+        backgroundPosition: "center",
+        backgroundSize: "contain",
+        backgroundRepeat: "no-repeat",
+      }}
+    />
+  );
 }
 export default function Writing({
   db,
@@ -28,8 +42,17 @@ export default function Writing({
     { text: "" },
   ]);
   const log = tag === "Ship log";
+  const [identity, setIdentity] = useState<AuthorProfile | null>();
+  const [editing, setEditing] = useState<SubmissionRow | null>(null);
   useEffect(() => {
     let active = true;
+    articles(db, "GET", undefined, false, true)
+      .then((result) => {
+        if (active) setIdentity(result.profile);
+      })
+      .catch((e) => {
+        if (active) tell(e.message);
+      });
     articles(db, "GET")
       .then((r) => {
         if (active) set(r);
@@ -43,7 +66,7 @@ export default function Writing({
   }, [db, revision]);
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (busy) return;
+    if (busy || !identity) return;
     const form = e.currentTarget,
       data = new FormData(form);
     if (
@@ -79,7 +102,6 @@ export default function Writing({
     try {
       const payload = {
         title: data.get("title"),
-        author: data.get("author"),
         tag,
         body,
         ...(live ? { live } : {}),
@@ -95,6 +117,50 @@ export default function Writing({
       tell(
         "Submitted for review. Your post will appear publicly after approval.",
       );
+      reload((v) => v + 1);
+    } catch (e) {
+      tell(e instanceof Error ? e.message : "Please retry.");
+    } finally {
+      lock(false);
+    }
+  }
+  async function revise(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!editing || busy) return;
+    const data = new FormData(e.currentTarget);
+    const live = String(data.get("live") || "").trim();
+    lock(true);
+    try {
+      await articles(db, "PUT", {
+        id: editing.id,
+        title: String(data.get("title") || ""),
+        body: String(data.get("body") || ""),
+        ...(live ? { live } : {}),
+      });
+      setEditing(null);
+      tell(
+        "Revision sent for review. The publication will be visible again after approval.",
+      );
+      reload((v) => v + 1);
+    } catch (e) {
+      tell(e instanceof Error ? e.message : "Please retry.");
+    } finally {
+      lock(false);
+    }
+  }
+  async function withdraw(row: SubmissionRow) {
+    if (
+      busy ||
+      !window.confirm(
+        "Remove this publication from the website and moderation queue?",
+      )
+    )
+      return;
+    lock(true);
+    try {
+      await articles(db, "DELETE", { id: row.id });
+      if (editing?.id === row.id) setEditing(null);
+      tell("Publication withdrawn.");
       reload((v) => v + 1);
     } catch (e) {
       tell(e instanceof Error ? e.message : "Please retry.");
@@ -122,15 +188,19 @@ export default function Writing({
           Title
           <input required name="title" minLength={2} maxLength={160} />
         </label>
-        <label>
-          Public byline
-          <input
-            required
-            name="author"
-            placeholder="Your name"
-            maxLength={80}
-          />
-        </label>
+        <div className="publishingAs">
+          <small>Publishing as</small>
+          {identity ? (
+            <AuthorLine profile={identity} />
+          ) : identity === null ? (
+            <p>
+              An approved public builder profile is required to publish.{" "}
+              <Link href="/dashboard">Check your profile</Link>.
+            </p>
+          ) : (
+            <p>Loading your profile…</p>
+          )}
+        </div>
         <div hidden={log}>
           {blocks.map((block, i) => (
             <div key={i}>
@@ -233,10 +303,10 @@ export default function Writing({
           </label>
         </div>
         <p>
-          Only your byline and post are published. An admin reviews each
-          submission first. You can submit up to 10 posts in 24 hours.
+          Your public builder identity and post are published. An admin reviews
+          each submission first. You can submit up to 10 posts in 24 hours.
         </p>
-        <button className="btn primary" disabled={busy}>
+        <button className="btn primary" disabled={busy || !identity}>
           {busy ? "Submitting…" : "Submit for review"}
         </button>
         <div role="status">{message}</div>
@@ -251,8 +321,79 @@ export default function Writing({
           <span>
             {r.tag} · {r.review === "publishing" ? "In review" : r.review}
           </span>
+          {["pending", "approved", "rejected"].includes(r.review) && (
+            <div className="writingActions">
+              <button
+                type="button"
+                disabled={busy || !identity}
+                onClick={() => setEditing(r)}
+              >
+                Edit
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void withdraw(r)}
+              >
+                Remove
+              </button>
+            </div>
+          )}
         </div>
       ))}
+      {editing && (
+        <form key={editing.id} onSubmit={revise} className="writingRevision">
+          <h3>Edit publication</h3>
+          <p>
+            Edits are reviewed again. Keep the existing image markers in their
+            original order.
+          </p>
+          <label>
+            Title
+            <input
+              name="title"
+              required
+              minLength={2}
+              maxLength={160}
+              defaultValue={editing.title}
+            />
+          </label>
+          <label>
+            Text
+            <textarea
+              name="body"
+              required
+              minLength={10}
+              maxLength={30000}
+              rows={8}
+              defaultValue={editing.body || ""}
+            />
+          </label>
+          {editing.tag === "Ship log" && (
+            <label>
+              Live project link (optional)
+              <input
+                name="live"
+                type="url"
+                defaultValue={editing.live || ""}
+                maxLength={2048}
+              />
+            </label>
+          )}
+          <div className="writingActions">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => setEditing(null)}
+            >
+              Cancel
+            </button>
+            <button type="submit" className="btn primary" disabled={busy}>
+              Submit revision
+            </button>
+          </div>
+        </form>
+      )}
     </div>
   );
 }

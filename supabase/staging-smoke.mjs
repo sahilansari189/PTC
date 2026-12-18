@@ -5,6 +5,7 @@ import sharp from "sharp";
 import { PGlite } from "@electric-sql/pglite";
 import { createHash } from "node:crypto";
 import { builderId } from "../app/api/submissions/review.ts";
+import { chromium } from "playwright";
 export async function smoke(db, url, pub, secret) {
   if (url !== "https://pkdlsozakcaaxamyadwe.supabase.co")
     throw Error("Staging only");
@@ -13,7 +14,7 @@ export async function smoke(db, url, pub, secret) {
     phone = "0000012345",
     accounts = [],
     origin = "http://127.0.0.1:3110";
-  let child,
+  let child, memberPassword,
     step = "setup";
   function check(v, msg) {
     if (!v) throw Error(step + " " + msg);
@@ -24,6 +25,7 @@ export async function smoke(db, url, pub, secret) {
   }
   async function login(address) {
     const password = crypto.randomUUID() + "aA5!";
+    if (address===email) memberPassword=password;
     const { user } = ok(
       await db.auth.admin.createUser({
         email: address,
@@ -231,10 +233,29 @@ export async function smoke(db, url, pub, secret) {
     check((await rows()).length === 1, "duplicate");
     console.log("Edits, privacy, links, revocation and restoration passed");
     step = "article submission";
+    const author = (await (await call("/api/articles?author=1", member)).json()).profile;
+    check(author?.name===after.name && author?.username===after.slug && author?.image===after.image, "publishing identity");
+    const browser=await chromium.launch({channel:"chrome"});
+    try {
+      const page=await browser.newPage();
+      await page.goto(origin+"/dashboard?write=article",{waitUntil:"networkidle"});
+      await page.locator(".myProfile").getByRole("button",{name:"Log in",exact:true}).click();
+      const dialog=page.getByRole("dialog");
+      await dialog.locator('[name="email"]').fill(email);
+      await dialog.locator('[name="password"]').fill(memberPassword);
+      await dialog.getByRole("button",{name:"Log in",exact:true}).click();
+      await page.locator(".publishingAs").getByRole("link",{name:after.name}).waitFor({timeout:20000});
+      for (const tag of ["Article","Recap","Ship log"]) {
+        await page.getByRole("button",{name:tag,exact:true}).click();
+        check(await page.locator('input[name="author"]').count()===0,"editable byline");
+        check(await page.locator(".publishingAs").getByRole("link",{name:after.name}).count()===1,"missing publishing identity");
+      }
+      console.log("All writing forms display the verified read-only publishing identity");
+    } finally { await browser.close(); }
     const title = "Staging article " + run;
     const article = new FormData();
     article.set("payload", JSON.stringify({
-      title, author: "Staging Member", tag: "Article",
+      title, tag: "Article",
       body: "Synthetic staging article. [image:1]",
     }));
     article.set("image", new Blob([photo], { type:"image/jpeg" }), "fixture.jpg");
@@ -249,9 +270,36 @@ export async function smoke(db, url, pub, secret) {
       ...admin, "Content-Type": "application/json",
     }, JSON.stringify({ id:submitted.id, decision:"approve" }), "PATCH")).json();
     check(result.review === "approved" && result.entry?.published, "publication missing");
-    check((await (await call("/blog/" + result.entry.slug)).text()).includes(title), "article not visible");
+    const articlePage=await (await call("/blog/" + result.entry.slug)).text();
+    check(articlePage.includes(title) && articlePage.includes('/builders/'+after.slug) && !articlePage.includes(email), "article attribution");
     check((await call(waiting.images[0])).headers.get("content-type")?.includes("webp"), "article image");
-    console.log("Article submission, moderation, publication and image passed");
+    step = "article revision";
+    const revisedTitle="Revised staging article "+run;
+    await call("/api/articles", {...member,"Content-Type":"application/json"},JSON.stringify({
+      id:submitted.id,title:revisedTitle,body:"Updated synthetic article. [image:1]",
+    }),"PUT");
+    const hidden=(await (await fetch(origin+"/blog/"+result.entry.slug)).text());
+    check(!hidden.includes(title) && !hidden.includes(revisedTitle),"revision must await moderation");
+    const reapproved=await (await call("/api/articles",{...admin,"Content-Type":"application/json"},JSON.stringify({id:submitted.id,decision:"approve"}),"PATCH")).json();
+    check(reapproved.entry.slug===result.entry.slug && reapproved.entry.name===revisedTitle &&
+      reapproved.entry.author_id===result.entry.author_id,"revision identity and URL");
+    await call("/api/articles",{...member,"Content-Type":"application/json"},JSON.stringify({id:submitted.id}),"DELETE");
+    check(!(await (await fetch(origin+"/blog/"+result.entry.slug)).text()).includes(revisedTitle),"withdrawn article must be hidden");
+    for (const [tag,page] of [["Recap","/recaps"],["Ship log","/ship-log"]]) {
+      step=tag;
+      const postTitle="Staging "+tag+" "+run;
+      await call("/api/articles",{...member,"Content-Type":"application/json"},JSON.stringify({
+        title:postTitle,tag,body:"Synthetic community publication for verification.",
+      }));
+      const ownPosts=await (await call("/api/articles",member)).json();
+      const post=ownPosts.find(row=>row.title===postTitle);
+      check(post?.review==="pending","post missing");
+      const publication=await (await call("/api/articles",{...admin,"Content-Type":"application/json"},JSON.stringify({id:post.id,decision:"approve"}),"PATCH")).json();
+      const detailHtml=await (await call("/blog/"+publication.entry.slug)).text();
+      const listing=await (await call(page)).text();
+      check(detailHtml.includes('/builders/'+after.slug) && listing.includes('/builders/'+after.slug)&&listing.includes(postTitle),"linked author");
+    }
+    console.log("Article, Recap and Ship log attribution, moderation, revision and withdrawal passed");
   } finally {
     if (child && child.exitCode === null) child.kill();
     const failed = [];

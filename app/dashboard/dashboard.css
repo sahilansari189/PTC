@@ -82,6 +82,10 @@
 .myProfile .writing textarea {resize:vertical;line-height:1.65;font:inherit}
 .writingRow {display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--edge);padding:18px 0;overflow-wrap:anywhere}
 .writingRow span {text-transform:capitalize}
+.writingActions {display:flex;gap:8px;flex-wrap:wrap}
+.writingActions button {border:1px solid var(--edge);border-radius:8px;padding:8px 12px}
+.writingActions button:hover {border-color:var(--accent)}
+.writingRevision {margin-top:24px}
 @media(max-width:650px){.myProfile .writing form {grid-template-columns:minmax(0,1fr)}}
 
 .writing form > div {min-width:0}

@@ -40,6 +40,7 @@ import {
   socialUrl,
 } from "./data";
 import Navigation from "./navigation";
+import BuilderCard, { AuthorLine } from "./builder-card";
 
 export function Shell({
   children,
@@ -534,7 +535,7 @@ export function Board({
     if (mediaPath.test(x.links.Image) || x.links.Image?.startsWith("https://"))
       return (
         <div
-          className={x.kind === "builders" ? "avatar" : "poster"}
+          className="poster"
           style={{
             position: "relative",
             background: "none",
@@ -549,7 +550,7 @@ export function Board({
             alt={x.name}
             style={{
               objectFit:
-                x.kind === "builders" || (gallery && !expanded)
+                gallery && !expanded
                   ? "cover"
                   : "contain",
             }}
@@ -560,9 +561,7 @@ export function Board({
     return (
       <div className={"poster p" + (x.index % 4)}>
         <strong>
-          {kind === "builders"
-            ? x.name.split(" ").map((a) => a[0])
-            : ["✳", "◈", "⌘", "✺"][x.index % 4]}
+          {["✳", "◈", "⌘", "✺"][x.index % 4]}
         </strong>
         Prayagraj Tech Community / 0{x.index + 1}
       </div>
@@ -636,10 +635,10 @@ export function Board({
               </p>
             )}
             {list.map((x) => {
+              if (x.kind === "builders") return <BuilderCard key={x.path} item={x} detail={Boolean(item)} />;
               const photos = events ? eventPhotos(x.links) : [],
                 past = events && eventEnd(x) <= now,
                 id = x.path,
-                member = x.kind === "builders",
                 post = x.kind === "blog",
                 project = x.kind === "projects",
                 inline = post ? articlePhotos(x.links) : {},
@@ -648,7 +647,7 @@ export function Board({
                 <article
                   key={id}
                   className={
-                    item || (x.featured && (events || member)) ? "wide" : ""
+                    item || (x.featured && events) ? "wide" : ""
                   }
                 >
                   {gallery ? (
@@ -679,11 +678,7 @@ export function Board({
                   ) : (
                     <>
                       <small>
-                        {x.featured && member
-                          ? "Builder of the month · "
-                          : x.featured && events
-                            ? "Featured · "
-                            : ""}
+                        {x.featured && events ? "Featured · " : ""}
                         {past && "Past event · "}
                         {x.tag}
                       </small>
@@ -696,17 +691,7 @@ export function Board({
                           )}
                         </h3>
                       )}
-                      {member && (
-                        <div
-                          style={{
-                            color: "var(--muted)",
-                            overflowWrap: "anywhere",
-                          }}
-                        >
-                          @{id.split("/").pop()}
-                        </div>
-                      )}
-                      {(project || post) && (
+                      {post ? <AuthorLine profile={x.authorProfile} legacy={x.author} date={x.date} /> : project && (
                         <div>
                           {[x.author, x.date].filter(Boolean).join(" · ")}
                         </div>
@@ -746,7 +731,6 @@ export function Board({
                       )}
                     </>
                   )}
-                  {member && x.open && <small>Open to collaboration</small>}
                   {project && x.open && <small>Looking for contributors</small>}
                   {events && (
                     <>
@@ -809,7 +793,6 @@ export function Board({
                     .map(([n, url]) => (
                       <a
                         key={n}
-                        className={member ? "profileLink" : undefined}
                         href={url}
                       >
                         {n === "Email" && url.startsWith("mailto:")
@@ -818,7 +801,7 @@ export function Board({
                         ↗{" "}
                       </a>
                     ))}
-                  {!gallery && !member && (
+                  {!gallery && (
                     <div className="flex gap-4 mt-4">
                       {(post || project) && (
                         <button
