@@ -8,6 +8,9 @@ import { builderId, review } from "../app/api/submissions/review.ts";
 import { createClient } from "@supabase/supabase-js";
 const origin = "http://127.0.0.1:3227",
   url = "http://127.0.0.1:3228";
+const verifiedMember = crypto.randomUUID();
+const joinEmail = "join@example.org";
+const fixtureSession = "local-verified-fixture";
 let payload, image, profile, recovery, uncertain, budgetDenied, submissionCode;
 let storageDeletes = 0;
 let legacyPublicationSchema = false;
@@ -21,6 +24,14 @@ const mock = createServer(async (req, res) => {
   if(path.endsWith("/rpc/home_boards") || path.endsWith("/rpc/board_page")){
     return res.end(JSON.stringify(await catalog.rpc(path,JSON.parse(body.toString()||"{}"))));
   }
+  if (path === "/auth/v1/user") {
+    if (req.headers.authorization !== "Bearer " + fixtureSession) {
+      res.statusCode = 401;
+      return res.end(JSON.stringify({ message: "Fixture requires a session" }));
+    }
+    return res.end(JSON.stringify({ id: verifiedMember, email: joinEmail, email_confirmed_at: "2026-12-18T00:00:00Z" }));
+  }
+  if (path.endsWith("/rpc/reserve_form_source")) return res.end("true");
   if (path.endsWith("/rpc/reserve_write_budget")) return res.end(budgetDenied ? "false" : "true");
   if (path.endsWith("/rpc/review_membership")) {
     const input = JSON.parse(body);
@@ -121,7 +132,9 @@ async function verifyListings() {
 }
 
 async function verifyBrowser() {
-  browser = await chromium.launch({ channel: "chrome" });
+  browser = await chromium.launch(process.env.PTC_TEST_CHROMIUM
+    ? { executablePath: process.env.PTC_TEST_CHROMIUM }
+    : { channel: "chrome" });
   const p = await browser.newPage({ viewport: { width: 390, height: 840 } });
   p.setDefaultTimeout(6000);
   await p.route("**/*", (route) =>
@@ -164,21 +177,6 @@ async function verifyBrowser() {
     "name",
     "type",
   ]);
-  const contactRequest = (data) => fetch(origin + "/api/apply", {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data),
-  });
-  const contact = { type:"contact", name:"Local Test", email:"contact@example.invalid", interests:"Privacy request" };
-  assert.equal((await contactRequest({...contact, unexpected:true})).status,400);
-  budgetDenied = true;
-  assert.equal((await contactRequest(contact)).status,429);
-  budgetDenied = false;
-  for (const code of ["PT409","PT429"]) {
-    submissionCode = code;
-    const response = await contactRequest(contact);
-    assert.equal(response.status,201);
-    assert.equal(await response.text(),"");
-  }
-  submissionCode = undefined;
   for (const width of [320, 390, 768, 1440]) {
     await p.setViewportSize({ width, height: 840 });
     assert(
@@ -190,31 +188,50 @@ async function verifyBrowser() {
   }
   await p.setViewportSize({ width: 390, height: 840 });
   await p.goto(origin + "/join", { waitUntil: "networkidle" });
-  await p.locator("input[type=file]").setInputFiles({
-    name: "fixture.jpg",
-    mimeType: "image/jpeg",
-    buffer: await sharp({
-      create: { width: 360, height: 360, channels: 3, background: "#345" },
-    })
-      .jpeg()
-      .toBuffer(),
+  await p.getByRole("button", { name: "Sign in or create an account" }).waitFor();
+  assert.equal(await p.locator('input[type=file]').count(), 0);
+  await verifyFormApi(p);
+}
+
+async function verifyFormApi(p) {
+  const contactRequest = (data) => fetch(origin + "/api/apply", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data),
   });
-  await p.getByRole("img", { name: "Profile picture preview" }).waitFor();
+  const contact = { type:"contact", name:"Local Test", email:"contact@example.invalid", interests:"Privacy request" };
+  assert.equal((await contactRequest(contact)).status,201);
+  assert.equal((await contactRequest({...contact, unexpected:true})).status,400);
+  budgetDenied = true;
+  assert.equal((await contactRequest(contact)).status,429);
+  budgetDenied = false;
+  for (const code of ["PT409","PT429"]) {
+    submissionCode = code;
+    const response = await contactRequest(contact);
+    assert.equal(response.status,201);
+    assert.equal(await response.text(),"");
+  }
+  submissionCode = undefined;
+  const fixtureImage = await sharp({
+    create: { width: 360, height: 360, channels: 3, background: "#345" },
+  }).jpeg().toBuffer();
   const fields = {
     name: "Local Test",
     role: "Designer",
-    email: "join@example.org",
+    email: joinEmail,
     phone: "9876543210",
     interests: "Art",
     github: "https://github.com/example",
     linkedin: "https://www.linkedin.com/in/example",
   };
-  for (const [k, v] of Object.entries(fields))
-    await p.locator("[name=" + k + "]").fill(v);
-  for (const k of ["consent", "public", "showEmail"])
-    await p.locator("[name=" + k + "]").check();
-  await p.getByRole("button", { name: /Count Me In/ }).click();
-  await p.getByText(/Thank you. Sign in and open your dashboard/).waitFor();
+  const form = new FormData();
+  form.set("payload", JSON.stringify({ ...fields, type:"join", consent:true, public:true,
+    volunteer:false, speaker:false, showEmail:true }));
+  form.set("photo", new Blob([fixtureImage], { type:"image/jpeg" }), "local.jpg");
+  const joined = await fetch(origin + "/api/apply", {
+    method:"POST", headers:{ Authorization:"Bearer " + fixtureSession }, body:form,
+  });
+  assert.equal(joined.status, 201);
+  assert.equal(payload.verified_member, verifiedMember);
+  assert.equal(payload.email, joinEmail);
   assert.equal(image.subarray(8, 12).toString(), "WEBP");
   assert.equal((await fetch(origin + payload.photo)).status, 404);
   process.env.INBOX_ADMIN_ID = crypto.randomUUID();
@@ -233,12 +250,14 @@ async function verifyBrowser() {
       origin + "/builders/" + profile.slug,
     ),
   );
-  await p.goto(origin + "/builders/" + profile.slug, {
-    waitUntil: "networkidle",
-  });
-  for (const href of [fields.github, fields.linkedin, "mailto:" + fields.email])
-    await p.locator('a[href="' + href + '"]').waitFor();
-  assert.ok(!(await p.content()).includes(fields.phone));
+  if (p) {
+    await p.goto(origin + "/builders/" + profile.slug, {
+      waitUntil: "networkidle",
+    });
+    for (const href of [fields.github, fields.linkedin, "mailto:" + fields.email])
+      await p.locator('a[href="' + href + '"]').waitFor();
+    assert.ok(!(await p.content()).includes(fields.phone));
+  }
   assert.equal((await fetch(origin + payload.photo)).status, 200);
   profile = null;
   payload.showEmail = false;
@@ -260,6 +279,7 @@ async function verifyBrowser() {
   upload.set("photo", new Blob([image], { type: "image/webp" }), "local.webp");
   const failed = await fetch(origin + "/api/apply", {
     method: "POST",
+    headers: { Authorization: "Bearer " + fixtureSession },
     body: upload,
   });
   assert.equal(failed.status, 503);
@@ -282,7 +302,8 @@ try {
     }
   }
   await verifyListings();
-  if (!process.argv.includes("--listings-only")) await verifyBrowser();
+  if (process.argv.includes("--forms-api-only")) await verifyFormApi();
+  else if (!process.argv.includes("--listings-only")) await verifyBrowser();
 } finally {
   await browser?.close();
   child.kill();

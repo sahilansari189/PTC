@@ -76,3 +76,23 @@ For a failed release, pause affected writes and retain the new tables. Prefer a 
 Accept requests through Contact without communication consent. Verify ownership through the registered channel. Track only a case ID, dates, requested scope, operator and completion status in a restricted register. Check registration, public profile, username history, authored submissions, storage references and Auth records. Separate requests to unpublish from requests to erase. Preserve shared files and review any retention obligations. Confirm outcomes to the requester and record completion without copying sensitive details into logs.
 
 Before launch, assign a privacy owner and approve retention periods for contact messages, declined or inactive applications, published content, reconciliation records, logs and backups. Review pending cases and retained records monthly. No automatic erasure or legal retention interval is enabled by this release.
+
+## Verified Join and anonymous form limits
+
+Test migration `202612180007_verified_join_and_form_sources.sql` on an isolated
+Supabase staging project before applying it elsewhere. Pair it with the app
+patch during release: the old Join UI cannot register after the migration,
+and the new UI intentionally fails closed if the database function is missing.
+Existing public or previously published profiles stay linked. Legacy
+applications without an established profile are retained for review but
+cannot reserve an email or provide consent for a new public profile. Ask
+those applicants to sign in and apply again; do not copy consent from old rows.
+
+On Vercel the form limit uses the platform's client IP header, groups IPv6
+clients by /64, and stores only an hourly keyed digest. Keep the existing
+global cap and monitor form 429s. If a proxy hides the visitor IP, verify
+what Vercel sees before rollout; requests without a trusted address share a
+conservative bucket. `PTC_FORM_RATE_SECRET` is optional; otherwise the server
+credential is used with a separate digest domain. Do not expose either
+credential to the client. Include expired `form-source` counters in the
+existing data-retention review. Contact does not require an account.

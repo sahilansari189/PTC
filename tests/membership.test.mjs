@@ -36,7 +36,8 @@ test("verified membership, audit trail, duplicate handling and save limits",asyn
       grant select on storage.objects to anon,authenticated,service_role;
       create policy fixture_read on storage.objects for select to anon,authenticated using(true);`);
     const dir=new URL("../supabase/migrations/",import.meta.url);
-    for(const file of (await readdir(dir)).filter(f=>f.endsWith(".sql")).sort())
+    // This fixture specifically exercises the original membership rollback.
+    for(const file of (await readdir(dir)).filter(f=>f.endsWith(".sql") && f<"202612180007").sort())
       await db.exec(await readFile(new URL(file,dir),"utf8"));
     const bucket=(await db.query("select public,file_size_limit::int,allowed_mime_types from storage.buckets")).rows[0];
     assert.deepEqual(bucket,{public:false,file_size_limit:4194304,allowed_mime_types:["image/webp"]});

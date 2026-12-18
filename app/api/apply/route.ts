@@ -6,6 +6,7 @@ import { maxBytes } from "../../media";
 import { contactSchema, submissionSchema } from "../../schema";
 import { database } from "../../database";
 import { reserveWriteBudget } from "../../write-budget";
+import { reserveFormSource } from "../../form-guard";
 export async function POST(r: Request) {
   const bounded = await boundedBody(r, maxBytes + 65536, ["form", "json"]);
   if (bounded instanceof Response) return bounded;
@@ -37,6 +38,24 @@ export async function POST(r: Request) {
   if (!data.success) return new Response(null, { status: 400 });
   const db = database("submit");
   if (!db) return new Response(null, { status: 503 });
+  const sourceBudget = await reserveFormSource(db, r);
+  if (sourceBudget) return sourceBudget;
+  let verifiedJoin: { email: string; verified_member: string } | undefined;
+  if (data.data.type === "join") {
+    const token = r.headers.get("authorization")?.match(/^Bearer (\S+)$/)?.[1];
+    if (!token) return new Response(null, { status: 401 });
+    const auth = database("read");
+    if (!auth) return new Response(null, { status: 503 });
+    const { data: { user }, error } = await auth.auth.getUser(token);
+    if (error && (!error.status || error.status >= 500))
+      return new Response(null, { status: 503 });
+    if (!user?.email_confirmed_at || !user.email)
+      return new Response(null, { status: 403 });
+    const email = user.email.toLowerCase();
+    if (data.data.email.toLowerCase() !== email)
+      return new Response(null, { status: 403 });
+    verifiedJoin = { email, verified_member: user.id };
+  }
   const budget = await reserveWriteBudget(db, "form", null);
   if (budget) return budget;
 
@@ -63,10 +82,14 @@ export async function POST(r: Request) {
       .upload(key, photo, { contentType: "image/webp", upsert: false });
     if (result.error) return new Response(null, { status: 502 });
   }
-  const payload = key
-    ? { ...data.data, photo: "/api/media?key=" + key }
-    : data.data;
+  const payload = {
+    ...data.data,
+    ...verifiedJoin,
+    ...(key ? { photo: "/api/media?key=" + key } : {}),
+  };
   const error = await storeSubmission(db, payload, key ? [key] : []);
+  if (verifiedJoin && (error?.code === "PT409" || error?.code === "23505"))
+    return new Response(null, { status: 409, headers: { "Cache-Control": "private, no-store" } });
   if (error?.code === "PT409" || error?.code === "PT429")
     return new Response(null, { status: 201, headers: { "Cache-Control": "private, no-store" } });
   if (error)
