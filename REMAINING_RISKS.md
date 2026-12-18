@@ -1,0 +1,9 @@
+# Remaining risks and decisions
+
+- High · Guest submissions remain possible. A verified account link proves control of the email, not authorship of an earlier form. Existing unlinked submissions, conflicts and disputed consent require private organizer review. The duplicate response differs from a successful submission. Decide whether to require sign-in or a separate confirmation before accepting new joins.
+- High · The new migration and normal membership workflow passed against hosted staging. The production migration and deployment have completed, and the public availability recheck passed. The reservations cannot reconstruct ownership lost before migration.
+- Medium · The audit trail covers the membership inbox RPC. Direct content administrator edits and article publishing use separate paths. No blanket guarantee for every administrator operation.
+- Medium · Distributed form, writing and profile quotas do not cover all traffic or image processing costs. Confirm provider limits, monitoring and data retention. Simultaneous edits are not fully versioned. Check realistic concurrency in staging.
+- Medium · Routing and Fontconfig observations remain unconfirmed. Correlate request IDs, route templates, runtime versions and sanitized stack traces with a staging build. Do not store query strings, credentials or form bodies.
+- Medium · npm reported zero known advisories in production and development dependencies. Complete XSS and CSRF coverage, frontend bundle credential checks and production provider settings remain unverified. CSP is partial. Review strict script policy compatibility in report-only mode before enforcement.
+- Operational · GitHub Actions run 50259051956 succeeded for release-verification commit 1c280bb after the Next.js type generation correction. The registered Google account also opened its existing approved profile after production deployment.
