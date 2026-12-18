@@ -115,7 +115,7 @@ try {
   }
   await db.exec(`update auth.users set email='Owner@example.invalid',email_confirmed_at=now();
     set role service_role;
-    insert into applications(payload) values ('{"type":"join","email":"owner@example.invalid"}');
+    insert into applications(payload) values ('{"type":"join","email":"owner@example.invalid","verified_member":"${id}"}');
   `);
   const resolve = async () =>
     (await db.query("select resolve_registration($1) as id", [id])).rows[0].id;
@@ -147,12 +147,21 @@ try {
   await db.exec(
     "reset role;insert into auth.users(id,email,email_confirmed_at) values ('00000000-0000-4000-8000-000000000002','double@example.invalid',now());set role service_role;",
   );
-  await assert.rejects(
-    db.query("select resolve_registration($1)", [
-      "00000000-0000-4000-8000-000000000002",
-    ]),
-    /Review registration/,
-  );
+  const legacyOwner = "00000000-0000-4000-8000-000000000002";
+  const resolveLegacy = async () =>
+    (await db.query("select resolve_registration($1) as id", [legacyOwner])).rows[0].id;
+  assert.equal(await resolveLegacy(), null);
+  const fresh = (await db.query("insert into applications(payload) values ($1) returning id", [
+    JSON.stringify({ type:"join", email:"double@example.invalid", verified_member:legacyOwner }),
+  ])).rows[0].id;
+  assert.equal(await resolveLegacy(), fresh);
+  const reserveSource = async (source) =>
+    (await db.query("select reserve_form_source($1) as ok", [source])).rows[0].ok;
+  for (let i=0; i<21; i++) assert.equal(await reserveSource("a".repeat(64)), i<20);
+  assert.equal(await reserveSource("b".repeat(64)), true);
+  await db.exec("reset role; set role authenticated");
+  await assert.rejects(reserveSource("b".repeat(64)), /permission denied/);
+  await db.exec("reset role; set role service_role");
   await db.query("insert into community_content(id,kind,slug,name,tag,body,published,profile_consent) values ($1,'builders','writer-fixture','Fixture','Designer','Local',true,true)",[builderId(first)]);
   const post = `insert into applications(payload) values ('{"type":"article","owner":"00000000-0000-4000-8000-000000000001","review":"pending","title":"Fixture article","author":"Fixture","body":"A synthetic article for testing.","tag":"Article","images":[]}')`;
   for (let i = 0; i < 10; i++) await db.exec(post);

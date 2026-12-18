@@ -23,6 +23,7 @@ test("legacy attribution is linked only through established membership ownership
     await db.query("insert into community_content(id,kind,slug,name,tag,body,author,published) values($1,'blog','linked-post','Linked article','Article','Historical content','Historical byline',true),($2,'blog','unlinked-post','Unlinked article','Article','Historical content','Linked Author',true)",[submission,missing]);
     await db.query("update applications set payload=payload||'{\"review\":\"approved\"}' where id=$1",[submission]);
     for(const file of files.filter(f=>f>="202612180003")) await db.exec(await readFile(new URL(file,folder),"utf8"));
+    assert.equal((await db.query("select resolve_registration($1) as id",[owner])).rows[0].id,registration);
     const records=(await db.query("select slug,author,author_id from community_content where kind='blog' order by slug")).rows;
     assert.deepEqual(records,[{slug:"linked-post",author:"Historical byline",author_id:profile},{slug:"unlinked-post",author:"Linked Author",author_id:null}]);
     await db.exec("set role anon");

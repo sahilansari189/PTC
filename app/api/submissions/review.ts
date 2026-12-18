@@ -30,6 +30,8 @@ export async function review(
   const p = data.payload;
   if (decision !== "revoke" && p.public !== true)
     throw Error("Public profile consent is required.");
+  if (decision === "approve" && typeof p.verified_member !== "string")
+    throw Error("Ask this applicant to sign in with their verified email and submit a new Join application.");
   const profileId = builderId(id);
   async function commit(candidate: { slug: string; links: Record<string, string> } | null) {
     const actor = process.env.INBOX_ADMIN_ID;

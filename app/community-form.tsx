@@ -15,7 +15,17 @@ export function Form({ type }: { type: string }) {
   const path = usePathname();
   if (type !== "join") return <Fields type={type} />;
   if (email === null) return null;
-  if (!email) return <Fields type="join" />;
+  if (!email) return (
+    <section className="join">
+      <div className="wrap">
+        <h2>Join the community</h2>
+        <p>Sign in with a verified email to apply. If you’re new, create an account first.</p>
+        <button className="btn" type="button" onClick={() => window.dispatchEvent(new Event("ptc-login"))}>
+          Sign in or create an account
+        </button>
+      </div>
+    </section>
+  );
   if (path !== "/join") return null;
   return <CheckRegistration key={email} email={email} />;
 }
@@ -122,16 +132,25 @@ function Fields({ type, email }: { type: string; email?: string }) {
                 return set(
                   "Enable a public profile to submit a picture, or remove the picture.",
                 );
+              const headers = new Headers();
+              if (type === "join") {
+                const { currentMemberClient } = await import("./member-client");
+                const auth = currentMemberClient()?.auth;
+                const session = (await auth?.getSession())?.data.session;
+                if (!session) return set("Sign in with a verified email to apply.");
+                headers.set("Authorization", "Bearer " + session.access_token);
+              }
               const form = new FormData();
               form.append("payload", payload);
               if (photo) form.append("photo", photo);
+              if (!photo) headers.set("Content-Type", "application/json");
               const r = await fetch(
                 "/api/apply",
                 photo
-                  ? { method: "POST", body: form }
+                  ? { method: "POST", body: form, headers }
                   : {
                       method: "POST",
-                      headers: { "Content-Type": "application/json" },
+                      headers,
                       body: payload,
                     },
               );
@@ -143,6 +162,8 @@ function Fields({ type, email }: { type: string; email?: string }) {
                 return set(
                   "Choose a still JPEG, PNG or WebP up to 4 MB and 36 megapixels.",
                 );
+              if (r.status === 401 || r.status === 403)
+                return set("Sign in with the verified email shown on this form, then retry.");
               if (r.status === 409)
                 return set("Please sign in and check your dashboard or contact an organizer.");
               if (r.status === 429)
@@ -152,9 +173,7 @@ function Fields({ type, email }: { type: string; email?: string }) {
 
               set(
                 r.status === 201
-                  ? type === "join"
-                    ? "Thank you. Sign in and open your dashboard to check your registration before approval. WhatsApp stays private."
-                    : "Thank you. Eligible submissions will be reviewed."
+                  ? "Thank you. Eligible submissions will be reviewed."
                   : r.status === 503
                     ? "Unable to confirm the submission. Please check with the organizers before retrying."
                     : "Submission failed. Please try again.",
