@@ -82,13 +82,24 @@ export async function generateMetadata({
         detail.kind === "events"
           ? detail.name + " (" + detail.date + ")"
           : detail.name,
-        excerpt(detail.body).slice(0, 155),
+        excerpt(detail.body).slice(0, 155).trim() ||
+          `${detail.name} on Prayagraj Tech Community.`,
       ]
     : descriptions[path];
   if (!values) return { robots: { index: false } };
+  const title = values[0] + " | Prayagraj Tech Community";
+  const description = values[1];
   return {
-    title: values[0] + " | Prayagraj Tech Community",
-    description: values[1],
+    title,
+    description,
     alternates,
+    openGraph: {
+      type: detail?.kind === "blog" ? "article" : "website",
+      title,
+      description,
+      url: alternates.canonical,
+      siteName: "Prayagraj Tech Community",
+      locale: "en_IN",
+    },
   };
 }

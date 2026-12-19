@@ -43,6 +43,7 @@ export const pages = [
   "blog",
   ...Object.keys(collections),
   "privacy",
+  "terms",
   "code-of-conduct",
 ];
 export function directory(items: Item[], kind: "organisers" | "socials") {

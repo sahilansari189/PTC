@@ -1,3 +1,4 @@
+import type { MetadataRoute } from "next";
 import { siteUrl } from "./site-url";
 import { sitemapPaths } from "./database";
 export const dynamic = "force-dynamic";
@@ -24,14 +25,15 @@ async function catalogue() {
   return pending;
 }
 
-export default async function sitemap() {
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  if (process.env.VERCEL_ENV === "preview") return [];
   const [detail, builders] = await Promise.all([
     catalogue(),
     sitemapPaths(true),
   ]);
   if (!detail || !builders) throw Error("Sitemap unavailable");
   const origin = siteUrl();
-  return [...pages.map((p) => "/" + p), ...detail, ...builders].map((p) => ({
-    url: origin + p,
-  }));
+  return Array.from(new Set([...pages.map((p) => "/" + p), ...detail, ...builders]),
+    (path) => ({ url: origin + path }),
+  );
 }

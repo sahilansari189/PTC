@@ -1,6 +1,7 @@
 import { baseContentSecurityPolicy } from "./security-policy.mjs";
 
 const enforce = process.env.PTC_SCRIPT_CSP_ENFORCE === "yes";
+const isPreview = process.env.VERCEL_ENV === "preview";
 const baseline = { key: "Content-Security-Policy", value: baseContentSecurityPolicy };
 // Exclusions mirror the proxy matcher. Preserve the existing policy for these routes.
 const nonDocumentPaths = [
@@ -10,6 +11,9 @@ const nonDocumentPaths = [
 
 export default {
   poweredByHeader: false,
+  async redirects() {
+    return [{ source: "/terms-and-conditions", destination: "/terms", permanent: true }];
+  },
   async headers() {
     return [
       {
@@ -21,6 +25,7 @@ export default {
         source: "/:path*",
         headers: [
           ...(enforce ? [] : [baseline]),
+          ...(isPreview ? [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] : []),
           { key: "X-Frame-Options", value: "DENY" },
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },

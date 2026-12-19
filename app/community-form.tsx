@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useContext } from "react";
 import { Membership } from "./membership";
 import { usePathname, useRouter } from "next/navigation";
@@ -23,11 +24,21 @@ export function Form({ type }: { type: string }) {
         <button className="btn" type="button" onClick={() => window.dispatchEvent(new Event("ptc-login"))}>
           Sign in or create an account
         </button>
+        <CommunityPolicies />
       </div>
     </section>
   );
   if (path !== "/join") return null;
   return <CheckRegistration key={email} email={email} />;
+}
+
+function CommunityPolicies() {
+  return (
+    <p className="col-span-full">
+      Read the <Link className="underline" href="/terms">Terms and Conditions</Link>
+      {" and "}<Link className="underline" href="/privacy">Privacy Policy</Link>.
+    </p>
+  );
 }
 
 function CheckRegistration({ email }: { email: string }) {
@@ -303,6 +314,7 @@ function Fields({ type, email }: { type: string; email?: string }) {
               <div>WhatsApp is always private.</div>
             </div>
           )}
+          <CommunityPolicies />
           <button className="btn" disabled={isSubmitting}>
             {isSubmitting
               ? "Sending…"

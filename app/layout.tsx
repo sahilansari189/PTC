@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { siteUrl } from "./site-url";
 import SiteAnalytics from "./site-analytics";
 import { catalog } from "./database";
@@ -12,11 +13,19 @@ import "./pages.css";
 import "./motion.css";
 import "./builder-card.css";
 import { Shell } from "./ui";
-export const metadata = {
+const homeTitle = "Prayagraj Tech Community | Local Tech Meetups & Builders";
+const homeDescription =
+  "Find tech meetups, local builders, and community projects in Prayagraj (Allahabad). Meet people to learn, build, and collaborate with.";
+
+export const metadata: Metadata = {
   metadataBase: new URL(siteUrl()),
-  title: "Prayagraj Tech Community • Where Prayagraj Builds.",
-  description:
-    "The Sangam of Technology, Talent & Ideas. Find events, projects and collaborators in Prayagraj.",
+  title: homeTitle,
+  description: homeDescription,
+  openGraph: {
+    siteName: "Prayagraj Tech Community",
+    locale: "en_IN",
+  },
+  twitter: { card: "summary_large_image" },
 };
 export default async function Layout({
   children,
